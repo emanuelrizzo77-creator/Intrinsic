@@ -1,0 +1,35 @@
+{
+ "frozen_on": "2026-11-22",
+ "status": "frozen before the confirmation sample was valued; do not edit after the fresh run",
+ "hypothesis": "Valuations whose model-conditional probability that value exceeds the price is below 0.225 trail the other valuations of the same cohort over the following 3 years.",
+ "rule": {
+  "signal": "p_above (share of the 200 Monte Carlo valuations above the market price, margin of safety not applied)",
+  "flag_if": "p_above < 0.225 (strict)",
+  "origin": "upper edge of the bottom quintile of p_above in the 2012-2020 backtest (validation/results/verdict_backtest.json). Chosen after looking at that sample, so the 2012-2020 result is exploratory."
+ },
+ "exploratory_result_2012_2020": {
+  "flagged": "148 valuations, 61 companies; not flagged 608",
+  "mean_log_excess_flagged_minus_rest": {"1y": -0.080, "3y": -0.222, "5y": -0.339},
+  "ci95_company_bootstrap_3y": [-0.451, -0.046],
+  "median_excess_vs_spy_3y": {"flagged": -0.249, "rest": -0.120}
+ },
+ "confirmation_sample": {
+  "companies": "the same held-out companies (CIK % 5 == 0, FCFF universe) as the exploratory backtest",
+  "origins": "original 10-Ks for fiscal years ending 2021-01-01 to 2022-12-31: later than every exploratory origin and never used to choose the rule",
+  "method": "identical to validation/verdict_backtest.py (point-in-time SEC facts, price two trading days after filing, Monte Carlo with 200 draws, train-only error pool, same data-quality exclusions)"
+ },
+ "primary_metric": "3-year mean log excess return vs SPY, flagged minus not flagged; 95% interval from resampling companies (1,000 reps, seed 7)",
+ "decision": {
+  "confirmed": "difference < 0 and the upper end of the 95% interval < 0",
+  "directionally_consistent": "difference < 0 but the interval includes 0: reported as not confirmed",
+  "not_supported": "difference >= 0"
+ },
+ "secondary_reported_not_decisive": ["1-year difference", "median excess return of each group", "share beating SPY", "counts of valuations and companies"],
+ "known_limits": [
+  "survivorship: only companies still listed today have prices",
+  "industry betas, rating spreads, industry margins and the 25% long-run tax rate are 2026 values",
+  "fade speeds use the full panel, including about 20% of observations from test companies",
+  "about two fiscal years per company: a small sample with shared calendar shocks (2022 drawdown), so the interval is wide",
+  "no size or sector matching: a difference can partly reflect size or sector exposure"
+ ]
+}
