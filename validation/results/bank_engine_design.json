@@ -1,0 +1,44 @@
+{
+ "frozen_on": "2026-11-22",
+ "status": "frozen before any bank or insurer data was downloaded or scored; do not edit after the run",
+ "engine": "intrinsic/bank_model.py (excess-return + dividend discount on common equity), inputs from intrinsic/bank_inputs.py (banks) and intrinsic/insurance_inputs.py (insurers: operating earnings and book)",
+ "universe": {
+  "companies": "every cached SEC filer listed on NYSE or Nasdaq (data/sec_companies.csv) whose SIC routes to bank_equity (6000-6199) or insurance_equity (6300-6411); banks and insurers reported separately and pooled",
+  "origins": "original 10-K of each fiscal year ending 2012-06-30 to 2020-12-31, valued with SEC facts filed on or before the filing date (payload_as_of), exactly as the app would have seen them",
+  "eligibility": "the app's own rules: at least 4 annual periods and 3 ROE values, positive common (operating) equity, required inputs present. Origins with latest common equity below $100M are excluded (micro filers with unstable ratios)."
+ },
+ "part_A_roe_forecast": {
+  "question": "Does the engine's ROE path forecast realised ROE better than simple benchmarks?",
+  "model": "base scenario of bank_model.derive_assumptions: ROE_h = ROE_long + (ROE_start - ROE_long) * 0.75^h, ROE_start = mean of last 3 ROE, ROE_long = median of all ROE in the history",
+  "benchmarks": {"random_walk": "latest ROE, flat", "mean_3y": "mean of last 3 ROE, flat", "hist_median": "median ROE of the history, flat"},
+  "realised": "ROE of year t+h as first reported: built from the facts filed by that year's original 10-K (same loader, same operating definitions for insurers)",
+  "horizons_years": [1, 2, 3, 4, 5],
+  "error": "forecast minus realised ROE, in ROE points, clipped to +/-0.50 before averaging (one-off losses on tiny equity would otherwise dominate)",
+  "inference": "95% intervals from resampling companies (1,000 reps, seed 7); all of a company's origins stay together",
+  "criteria_pooled_banks_and_insurers": {
+   "A1": "MAE(model) < MAE(random_walk) at 3 years: upper end of the 95% interval of the difference < 0",
+   "A2": "MAE(model) < MAE(random_walk) at 5 years: upper end of the interval < 0",
+   "A3": "MAE(model) <= MAE(hist_median) at 5 years: lower end of the interval of model minus hist_median <= 0 (not clearly worse)",
+   "A4": "|mean signed error| at 5 years < 0.02 (2 ROE points)"
+  },
+  "fade_speed_check": {
+   "question": "Is the assumed fade 0.75 reasonable?",
+   "method": "grid 0.00-1.00 step 0.05; choose the value minimising pooled MAE over horizons 1-5 on TRAIN companies (CIK % 5 != 0); compare it with 0.75 on TEST companies (CIK % 5 == 0)",
+   "decision": "replace 0.75 only if the fitted value lowers TEST MAE at 3 years with a 95% interval below 0; otherwise keep 0.75 and report the fitted value"
+  }
+ },
+ "part_B_valuation_vs_returns": {
+  "question": "Does the engine's value / price ranking say anything about later returns?",
+  "valuation": "app defaults at each origin: cost of equity = 10-year Treasury on the price date + Damodaran 2026 industry levered beta (banks: Money Center if assets >= $500B else Regional; insurers: SIC industry) x Damodaran implied ERP published that year; terminal growth 2.5%; base scenario; value = midpoint of the excess-return and dividend-discount values per share; shares from the 10-K cover page as of the filing (origins without a current cover-page count are excluded)",
+  "price": "Yahoo close two trading days after filing, multiplied back by later splits",
+  "outcome": "total return minus SPY over 1, 3 and 5 years; mean log excess for differences",
+  "primary": "Spearman rank correlation of value/price with 3-year excess return, pooled; supported if the lower end of its 95% company-bootstrap interval > 0",
+  "secondary_reported_not_decisive": ["same at 1 and 5 years", "quintiles of value/price", "bottom quintile minus rest of mean log excess", "banks and insurers separately"]
+ },
+ "known_limits": [
+  "survivorship: only companies that trade today have prices and are in the listing; failed and acquired banks (2023 regional bank failures) are missing",
+  "betas and the industry classification are 2026 values",
+  "the fade speed 0.75 was chosen before this test and never fitted, so part A on all companies is out of sample for the engine as shipped",
+  "insurers are few; their separate results will have wide intervals"
+ ]
+}
