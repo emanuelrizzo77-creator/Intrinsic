@@ -1,4 +1,11 @@
-"""Final verdict: Buy / Hold / Sell shares from the model's own valuation range. Pure arithmetic.
+"""Final verdict: an overvaluation flag plus the zone shares of the model's own valuation range. Pure arithmetic.
+
+What the dashboard headlines (since November 2026) is the OVERVALUATION FLAG, not Buy / Hold / Sell. A backtest of 756
+point-in-time valuations (validation/verdict_backtest.py) found no edge in the Buy side: valuations the model rated Buy
+did not beat the S&P 500 and the top of the probability range did no better than the middle. The only clear pattern
+was at the low end: valuations with a small probability that value exceeds the price trailed the rest. The flag
+encodes exactly that, with the cutoff frozen in validation/results/verdict_flag_design.json and tested on a later
+period (validation/results/verdict_flag_validation.json). The zone shares below stay as descriptive output.
 
 The three scenarios define a distribution of intrinsic value per share by construction: base is the MEDIAN, and
 conservative / optimistic are placed at the 20th / 80th percentiles (they come from the 20th / 80th percentiles of the
@@ -30,10 +37,45 @@ placement is a modelling assumption; uncertainty in the discount rate and termin
 """
 from __future__ import annotations
 
+import json
 import math
+import os
 
 Z80 = 0.8416212335729143      # standard-normal 80th percentile
 ACTIONS = ('sell', 'hold', 'buy')
+FLAG_CUTOFF = 0.225           # flag when Prob(value > price) < this; frozen in validation/results/verdict_flag_design.json
+_RESULTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'validation', 'results')
+
+
+def overvaluation_flag(prob_above_market):
+    """True when the model-conditional probability that value exceeds the price is below FLAG_CUTOFF."""
+    return _num(prob_above_market) and prob_above_market < FLAG_CUTOFF
+
+
+def flag_evidence():
+    """Backtest evidence for the flag, for display: the exploratory 2012-2020 result, the out-of-period result when
+    it exists, and a status ('confirmed', 'directionally_consistent', 'not_supported' or 'exploratory')."""
+    def load(name):
+        try:
+            with open(os.path.join(_RESULTS, name)) as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            return None
+    design, fresh = load('verdict_flag_design.json'), load('verdict_flag_validation.json')
+    if design is None:
+        return None
+    ex = design['exploratory_result_2012_2020']
+    out = {'status': 'exploratory', 'exploratory': {
+        'flagged_median_3y': ex['median_excess_vs_spy_3y']['flagged'], 'rest_median_3y': ex['median_excess_vs_spy_3y']['rest'],
+        'n': 148, 'companies': 61, 'period': '2012-2020'}}
+    h = (fresh or {}).get('by_horizon', {}).get('3y')
+    if fresh and h and fresh.get('decision') in ('confirmed', 'directionally_consistent', 'not_supported'):
+        out['status'] = fresh['decision']
+        out['fresh'] = {'flagged_median_3y': h['flagged']['median_excess'], 'rest_median_3y': h['rest']['median_excess'],
+                        'n': h['flagged']['n'], 'companies': h['flagged']['companies'],
+                        'n_total': h['flagged']['n'] + h['rest']['n'], 'difference': h['difference_mean_log'],
+                        'ci95': h['ci95'], 'period': '2021-2022'}
+    return out
 
 
 def _num(x):
@@ -149,6 +191,7 @@ def verdict(prices, market_price, margin=0.15):
     return {'action': action, 'probabilities': probs, 'distribution': dist, 'margin': margin,
             'buy_above': buy_at, 'sell_below': sell_at, 'market_price': market_price,
             'prob_above_market': 1 - cdf(dist, market_price),
+            'flag': overvaluation_flag(1 - cdf(dist, market_price)),
             # B: the most one could pay and keep the margin of safety on the BASE value (not a classification threshold)
             'price_with_margin': prices['base'] * (1 - margin) if prices['base'] > 0 else None,
             'one_sided': not all(_num(prices.get(k)) for k in ('conservative', 'optimistic'))}
@@ -170,6 +213,7 @@ def verdict_from_samples(values, market_price, margin=0.15, base=None):
     p_above = sum(v > market_price for v in dist['values']) / n
     return {'action': action, 'probabilities': probs, 'distribution': dist, 'margin': margin,
             'buy_above': buy_at, 'sell_below': sell_at, 'market_price': market_price, 'prob_above_market': p_above,
+            'flag': overvaluation_flag(p_above),
             'price_with_margin': base * (1 - margin) if _num(base) and base > 0 else None,
             'one_sided': False, 'n': n,
             # Monte Carlo standard error of a share p from n draws

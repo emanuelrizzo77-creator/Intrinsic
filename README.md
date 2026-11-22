@@ -122,6 +122,14 @@ points the right way but is weak: rank correlation of P(value > price) with exce
 while Buy signals beat SPY only 49% / 42% / 32% of the time. Survivorship and 2026 betas bias the test; details in
 the report, section 7.5.
 
+**Overvaluation flag (replaces the Buy / Hold / Sell headline).** The one pattern found, valuations with a low
+P(value > price) trailing the rest, became a single flag (P below 22.5%). Because that cutoff came from the same
+data, the rule and its pass criterion were frozen first (`validation/results/verdict_flag_design.json`) and then
+tested on fiscal 2021–2022 10-Ks (`python validation/verdict_backtest.py fresh`): flagged valuations trailed the
+rest by 13% in mean log return over 3 years, but the 95% interval (−40% to +10%) includes zero, so the result is
+**directionally consistent, not confirmed**; at 1 year the gap (−16%) is clear of zero. The dashboard shows this
+status next to the flag. Details in the report, section 7.6.
+
 ### What was tested and rejected
 
 | Idea | Result |
@@ -154,10 +162,11 @@ probability of failure; companies losing more than their revenue are still refus
 valued per traded ADS (11 of the 18 in the sample). Every refusal shows its reason in the dashboard instead of a
 number.
 
-**Final verdict.** Each company also gets a Buy / Hold / Sell verdict: the conservative, base and optimistic
-scenarios (20th / 50th / 80th percentile of measured errors) define a distribution of value per share, and the
-verdict shows the probability that value is above or below the price by more than a margin of safety (15%,
-editable). It states what the model's numbers say, not investment advice.
+**Final verdict.** Each company also gets an overvaluation flag from a Monte Carlo of 1,000 valuations: the flag
+is raised when fewer than 22.5% of them exceed the market price, and it is shown with its backtest record (see
+above). "No flag" is not a buy signal; the model found no edge in picking winners. The page also shows how the
+valuations split around the price ± a margin of safety (15%, editable). It states what the model's numbers say,
+not investment advice.
 
 ## Limitations
 
@@ -178,7 +187,7 @@ intrinsic/              valuation engine
   forecast.py           driver model, terminal value, valuation, consistency checks
   reverse_dcf.py        implied growth, margin and WACC that reproduce the market price (same engine)
   value_simulation.py   Monte Carlo of the base valuation for the Final verdict (joint errors, WACC, growth)
-  verdict.py, sml.py    verdict probabilities; Security Market Line and implied return
+  verdict.py, sml.py    overvaluation flag and zone probabilities; Security Market Line and implied return
   sec_data.py           cached SEC EDGAR access, annual facts as originally reported
   sec_history.py        historical statements from XBRL tags
   balance_sheet.py      balance-sheet normalisation
@@ -196,7 +205,7 @@ intrinsic/              valuation engine
   ui/                   design system (theme.py), HTML components and English/Spanish translations (i18n.py)
 validation/             calibration, out-of-sample tests and universe coverage (results in validation/results/)
 data/                   calibration, Damodaran snapshots, SEC company list
-tests/                  unit tests (188), including translation coverage
+tests/                  unit tests (196), including translation coverage
 docs/                   technical report (EN/ES, Markdown and PDF) and figures
 archive/                earlier iterations, not used (see archive/README.md)
 ```

@@ -63,5 +63,42 @@ class VerdictTests(unittest.TestCase):
         self.assertAlmostEqual(vd.cdf(d, vd.quantile(d, 0.9)), 0.9, places=6)
 
 
+
+class OvervaluationFlagTests(unittest.TestCase):
+    def test_cutoff_matches_the_frozen_design(self):
+        import json
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, 'validation', 'results', 'verdict_flag_design.json')) as fh:
+            design = json.load(fh)
+        self.assertIn(f'p_above < {vd.FLAG_CUTOFF}', design['rule']['flag_if'])
+
+    def test_flag_is_strictly_below_the_cutoff(self):
+        self.assertTrue(vd.overvaluation_flag(0.0))
+        self.assertTrue(vd.overvaluation_flag(vd.FLAG_CUTOFF - 1e-9))
+        self.assertFalse(vd.overvaluation_flag(vd.FLAG_CUTOFF))
+        self.assertFalse(vd.overvaluation_flag(0.9))
+        self.assertFalse(vd.overvaluation_flag(None))
+        self.assertFalse(vd.overvaluation_flag(float('nan')))
+
+    def test_verdicts_carry_the_flag(self):
+        expensive = vd.verdict({'conservative': 171.0, 'base': 247.0, 'optimistic': 314.0}, 484.52, 0.15)
+        self.assertTrue(expensive['flag'])
+        cheap = vd.verdict({'conservative': 160, 'base': 200, 'optimistic': 250}, 100, 0.15)
+        self.assertFalse(cheap['flag'])
+        draws = [100.0 + i * 0.1 for i in range(1000)]          # 100..199.9
+        self.assertTrue(vd.verdict_from_samples(draws, 185.0)['flag'])    # 15% above the price
+        self.assertFalse(vd.verdict_from_samples(draws, 150.0)['flag'])
+
+    def test_margin_does_not_change_the_flag(self):
+        prices = {'conservative': 90, 'base': 120, 'optimistic': 160}
+        self.assertEqual({vd.verdict(prices, 140, m)['flag'] for m in (0.0, 0.15, 0.4)}, {vd.verdict(prices, 140)['flag']})
+
+    def test_evidence_reports_a_known_status(self):
+        ev = vd.flag_evidence()
+        self.assertIsNotNone(ev)
+        self.assertIn(ev['status'], ('confirmed', 'directionally_consistent', 'not_supported', 'exploratory'))
+        self.assertEqual(ev['exploratory']['n'], 148)
+
+
 if __name__ == '__main__':
     unittest.main()

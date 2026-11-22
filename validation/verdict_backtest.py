@@ -2,6 +2,8 @@
 
   python validation/verdict_backtest.py run        # build point-in-time valuations (downloads, cached; ~1 h first time)
   python validation/verdict_backtest.py analyse    # tables from validation/results/verdict_backtest_rows.csv
+  python validation/verdict_backtest.py fresh      # confirmation run: fiscal 2021-2022, scores the frozen flag rule
+                                                   # (validation/results/verdict_flag_design.json)
 
 For every held-out company (CIK % 5 == 0, the companies the calibration's test split never estimated on) and every
 original 10-K for a fiscal year ending mid-2012 to 2020, the app's valuation is rebuilt AS OF THE FILING DATE:
@@ -49,6 +51,12 @@ SUMMARY = os.path.join(RESULTS, 'verdict_backtest.json')
 PRICE_CACHE = os.path.join(_ROOT, '.intrinsic_cache', 'prices')
 ERP_FILE = os.path.join(_ROOT, 'data', 'damodaran_implied_erp_history.json')
 FIRST_END, LAST_END = date(2012, 6, 30), date(2020, 12, 31)
+# Confirmation sample for the frozen overvaluation flag: later than every exploratory origin.
+FRESH_FIRST_END, FRESH_LAST_END = date(2021, 1, 1), date(2022, 12, 31)
+FRESH_ROWS_CSV = os.path.join(RESULTS, 'verdict_flag_fresh_rows.csv')
+FLAG_DESIGN = os.path.join(RESULTS, 'verdict_flag_design.json')
+FLAG_RESULT = os.path.join(RESULTS, 'verdict_flag_validation.json')
+FLAG_CUTOFF = 0.225          # frozen in FLAG_DESIGN; mirrored by intrinsic.verdict.FLAG_CUTOFF
 HORIZONS_Y = (1, 3, 5)
 G = 0.025
 N_DRAWS = 200
@@ -338,7 +346,7 @@ def value_origin(cik, ticker, sic, payload, fy_end, filed, prices, tnx, erp_tabl
     return row
 
 
-def run(limit=None):
+def run(limit=None, first_end=FIRST_END, last_end=LAST_END, rows_csv=ROWS_CSV):
     from intrinsic import forecast as dm
     from intrinsic.sec_data import companyfacts_cached
     if '@' not in os.environ.get('INTRINSIC_SEC_USER_AGENT', ''):
@@ -351,11 +359,11 @@ def run(limit=None):
     tnx = yahoo_history('^TNX')['close']
     uni = universe()[:limit] if limit else universe()
     done = set()
-    if os.path.exists(ROWS_CSV):
-        with open(ROWS_CSV) as fh:
+    if os.path.exists(rows_csv):
+        with open(rows_csv) as fh:
             done = {(int(r['cik']), r['fy_end']) for r in csv.DictReader(fh)}
-    new_file = not os.path.exists(ROWS_CSV)
-    with open(ROWS_CSV, 'a', newline='') as fh:
+    new_file = not os.path.exists(rows_csv)
+    with open(rows_csv, 'a', newline='') as fh:
         wr = csv.DictWriter(fh, fieldnames=FIELDS, extrasaction='ignore')
         if new_file:
             wr.writeheader()
@@ -365,7 +373,7 @@ def run(limit=None):
             except Exception as exc:
                 wr.writerow({'cik': cik, 'ticker': ticker, 'status': 'NO_SEC', 'detail': str(exc)[:160]})
                 continue
-            filings = {e: f for e, f in original_10k_filings(payload).items() if FIRST_END <= e <= LAST_END}
+            filings = {e: f for e, f in original_10k_filings(payload).items() if first_end <= e <= last_end}
             todo = [(e, f) for e, f in sorted(filings.items()) if (cik, e.isoformat()) not in done]
             if not todo:
                 continue
@@ -387,8 +395,8 @@ def run(limit=None):
 
 # ------------------------------------------------------------------ analysis
 
-def load_rows():
-    with open(ROWS_CSV) as fh:
+def load_rows(rows_csv=ROWS_CSV):
+    with open(rows_csv) as fh:
         rows = list(csv.DictReader(fh))
     for r in rows:
         r['cik'] = int(r['cik'])
@@ -462,6 +470,60 @@ def analyse():
     return out
 
 
+def flag_contrast(rows, years, cutoff=FLAG_CUTOFF, reps=1000):
+    """Flagged (p_above < cutoff) vs the rest at one horizon: counts, medians, beat-SPY shares and the difference in
+    mean log excess return with a 95% interval from resampling companies. Rows need p_above, ret_/spy_/xs_{y}y."""
+    k = f'xs_{years}y'
+    sub = []
+    for r in rows:
+        lx = log_excess(r.get(f'ret_{years}y'), r.get(f'spy_{years}y'))
+        if lx is not None and r.get('p_above') is not None:
+            sub.append(dict(r, lx=lx))
+    fl = [r for r in sub if r['p_above'] < cutoff]
+    un = [r for r in sub if r['p_above'] >= cutoff]
+    if not fl or not un:
+        return None
+
+    def diff(s):
+        a, b = [r['lx'] for r in s if r['p_above'] < cutoff], [r['lx'] for r in s if r['p_above'] >= cutoff]
+        return mean(a) - mean(b) if a and b else None
+
+    group = lambda g: {'n': len(g), 'companies': len({r['cik'] for r in g}), 'mean_log_excess': mean([r['lx'] for r in g]),
+                       'median_excess': median_([r[k] for r in g]),
+                       'share_beating_spy': sum(r[k] > 0 for r in g) / len(g)}
+    return {'flagged': group(fl), 'rest': group(un), 'difference_mean_log': diff(sub),
+            'ci95': bootstrap_by_company(sub, diff, reps=reps)}
+
+
+def analyse_fresh():
+    """Score the frozen flag on the confirmation sample and apply the decision rule written in FLAG_DESIGN."""
+    with open(FLAG_DESIGN) as fh:
+        design = json.load(fh)
+    rows = load_rows(FRESH_ROWS_CSV)
+    status = {}
+    for r in rows:
+        status[r['status']] = status.get(r['status'], 0) + 1
+    valued = [r for r in rows if r['status'] == 'OK' and r.get('p_above') is not None]
+    ok = [r for r in valued if not quality_issue(r)]
+    out = {'design': os.path.relpath(FLAG_DESIGN, _ROOT), 'frozen_on': design['frozen_on'], 'cutoff': FLAG_CUTOFF,
+           'origins': len(rows), 'status_counts': status, 'valued': len(ok),
+           'valued_companies': len({r['cik'] for r in ok}), 'by_horizon': {}}
+    for y in (1, 3):
+        out['by_horizon'][f'{y}y'] = flag_contrast(ok, y)
+    p = out['by_horizon'].get('3y')
+    if p is None or p['difference_mean_log'] is None:
+        out['decision'] = 'insufficient data'
+    elif p['difference_mean_log'] >= 0:
+        out['decision'] = 'not_supported'
+    elif p['ci95'] and p['ci95'][1] < 0:
+        out['decision'] = 'confirmed'
+    else:
+        out['decision'] = 'directionally_consistent'
+    with open(FLAG_RESULT, 'w') as fh:
+        json.dump(out, fh, indent=1, default=str)
+    return out
+
+
 def _fmt(x, pct=True):
     return '   n/a' if x is None else (f'{x:+.1%}' if pct else f'{x:+.2f}')
 
@@ -498,6 +560,10 @@ def print_summary(out):
 
 if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else 'analyse'
+    if cmd == 'fresh':
+        run(int(sys.argv[2]) if len(sys.argv) > 2 else None, FRESH_FIRST_END, FRESH_LAST_END, FRESH_ROWS_CSV)
+        print(json.dumps(analyse_fresh(), indent=1, default=str))
+        sys.exit()
     if cmd == 'run':
         run(int(sys.argv[2]) if len(sys.argv) > 2 else None)
     print_summary(analyse())

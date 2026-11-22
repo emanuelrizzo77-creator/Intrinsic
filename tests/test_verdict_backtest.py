@@ -99,5 +99,28 @@ class Statistics(unittest.TestCase):
         self.assertIsNone(bt.mean([None]))
 
 
+class FlagContrast(unittest.TestCase):
+    @staticmethod
+    def row(cik, p, ret, spy=0.0):
+        return {'cik': cik, 'p_above': p, 'ret_3y': ret, 'spy_3y': spy, 'xs_3y': ret - spy}
+
+    def test_flagged_minus_rest(self):
+        import math
+        rows = [self.row(c, 0.1, -0.2) for c in range(6)] + [self.row(c + 10, 0.6, 0.1) for c in range(6)]
+        out = bt.flag_contrast(rows, 3, reps=200)
+        self.assertEqual(out['flagged']['n'], 6)
+        self.assertEqual(out['rest']['companies'], 6)
+        self.assertAlmostEqual(out['difference_mean_log'], math.log(0.8) - math.log(1.1))
+        self.assertAlmostEqual(out['flagged']['median_excess'], -0.2)
+
+    def test_cutoff_is_strict_and_needs_both_groups(self):
+        rows = [self.row(c, bt.FLAG_CUTOFF, 0.0) for c in range(6)]
+        self.assertIsNone(bt.flag_contrast(rows, 3))                 # nobody strictly below: no contrast
+
+    def test_cutoff_mirrors_the_app(self):
+        from intrinsic import verdict as vd
+        self.assertEqual(bt.FLAG_CUTOFF, vd.FLAG_CUTOFF)
+
+
 if __name__ == '__main__':
     unittest.main()

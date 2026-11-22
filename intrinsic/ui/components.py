@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 from html import escape
 
 import streamlit as st
@@ -59,9 +60,16 @@ def heading(title, sub=None):
     md(f'<div class="ix-h"><h3>{escape(title)}</h3>' + (f'<p>{sub}</p>' if sub else '') + '</div>')
 
 
+def _is_prose(html):
+    """Values that read as a phrase (three or more words) are set in the text font, not the number font."""
+    plain = re.sub(r'<[^>]+>', '', str(html))
+    return len(re.findall(r'[^\W\d_]{3,}', plain)) >= 3
+
+
 def kv_rows(rows, total=None):
     """rows: [(label, value_text)] → sidebar-style key/value ledger."""
-    out = ''.join(f'<div class="ix-kv"><span>{escape(k)}</span><b>{v}</b></div>' for k, v in rows)
+    out = ''.join(f'<div class="ix-kv"><span>{escape(k)}</span><b{" class=prose" if _is_prose(v) else ""}>{v}</b></div>'
+                  for k, v in rows)
     if total:
         out += f'<div class="ix-kv total"><span>{escape(total[0])}</span><b>{total[1]}</b></div>'
     return out
@@ -125,5 +133,5 @@ def html_table(header, rows, header_classes=None):
 
 
 def footer():
-    md(f'<div class="ix-footer"><span>{t("INTRINSIC · Model 27 · Data: SEC EDGAR, Yahoo Finance, Damodaran (Jan 2026)")}</span>'
+    md(f'<div class="ix-footer"><span>{t("INTRINSIC · Data: SEC EDGAR, Yahoo Finance, Damodaran (Jan 2026)")}</span>'
        f'<span>{t("Student portfolio project — not a professional investment tool or investment advice")}</span></div>')

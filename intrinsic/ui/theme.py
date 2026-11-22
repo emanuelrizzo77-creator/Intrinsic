@@ -103,6 +103,7 @@ hr {{ margin: .8rem 0 !important; border-color: var(--ix-line) !important; }}
 .ix-kv:last-child {{ border-bottom:0; }}
 .ix-kv span {{ color: var(--ix-text2); }}
 .ix-kv b {{ font: 500 .82rem/1.2 var(--ix-mono); color: var(--ix-text); text-align:right; }}
+.ix-kv b.prose {{ font: 500 .84rem/1.4 var(--ix-sans); }}
 .ix-kv.total {{ border-top:1px solid var(--ix-line); margin-top:2px; }}
 .ix-kv.total b {{ color: var(--ix-model); }}
 
@@ -184,8 +185,7 @@ hr {{ margin: .8rem 0 !important; border-color: var(--ix-line) !important; }}
   margin-bottom: 7px; white-space: nowrap; }}
 .ix-metric .v {{ font: 500 1.08rem/1.1 var(--ix-mono); color: var(--ix-text); white-space: nowrap; }}
 .ix-metric .v.model {{ color: var(--ix-model); }} .ix-metric .v.user {{ color: var(--ix-user); }}
-.ix-metric .f {{ font-size: .68rem; color: var(--ix-text3); margin-top: 5px; white-space: nowrap; overflow:hidden;
-  text-overflow: ellipsis; }}
+.ix-metric .f {{ font-size: .68rem; line-height: 1.35; color: var(--ix-text3); margin-top: 5px; overflow-wrap: anywhere; }}
 
 /* ---- notes / verdict / state cards */
 .ix-note {{ border:1px solid var(--ix-line); border-radius: 8px; background: var(--ix-surface); padding: 14px 16px;
@@ -288,7 +288,13 @@ table.ix-table {{ width:100%; border-collapse: collapse; font-size: .8rem; }}
   .ix-metric:nth-child(3) {{ border-right:0; }}
   .ix-metric:nth-child(-n+3) {{ border-bottom: 1px solid var(--ix-line); }}
 }}
+.ix-mobile-hint {{ display:none; }}
+.ix-scen-label {{ text-align:right; font-size:.72rem; letter-spacing:.1em; text-transform:uppercase; color: var(--ix-text3); }}
+.ix-wrap-tag .ix-tag {{ white-space: normal; line-height: 1.4; }}
 @media (max-width: 860px) {{
+  .ix-scen-label {{ text-align:left; }}
+  .ix-mobile-hint {{ display:block; margin: 4px 0 10px; padding: 8px 12px; border:1px solid var(--ix-line);
+    border-radius: 6px; background: var(--ix-surface); font-size: .78rem; color: var(--ix-text2); }}
   .ix-hero-top {{ grid-template-columns: 1fr 1fr; }}
   .ix-hero-cell:first-child {{ grid-column: 1 / -1; border-right:0; border-bottom:1px solid var(--ix-line); }}
   .ix-status-grid {{ grid-template-columns: 1fr; }}

@@ -312,20 +312,20 @@ def _valuation(res, scen, data):
                         t('Equity value')],
                        [ri['book_value'] / 1e9, ri['pv_excess'] / 1e9, ri['pv_terminal'] / 1e9, port / 1e9,
                         ri['equity_value'] / 1e9],
-                       ['absolute', 'relative', 'relative', 'relative', 'total'], 'Excess return model (USD B)')
+                       ['absolute', 'relative', 'relative', 'relative', 'total'], 'Excess return model (USD B)', height=300)
         else:
             _waterfall([t('Book value'), t('PV excess returns'), t('PV terminal'), t('Equity value')],
                        [ri['book_value'] / 1e9, ri['pv_excess'] / 1e9, ri['pv_terminal'] / 1e9, ri['equity_value'] / 1e9],
-                       ['absolute', 'relative', 'relative', 'total'], 'Excess return model (USD B)')
+                       ['absolute', 'relative', 'relative', 'total'], 'Excess return model (USD B)', height=300)
     with c2:
         if port:
             _waterfall([t('PV dividends + buybacks'), t('PV terminal'), t('Equity portfolio'), t('Equity value')],
                        [ddm['pv_payouts'] / 1e9, ddm['pv_terminal'] / 1e9, port / 1e9, ddm['equity_value'] / 1e9],
-                       ['absolute', 'relative', 'relative', 'total'], 'Dividend discount model (USD B)')
+                       ['absolute', 'relative', 'relative', 'total'], 'Dividend discount model (USD B)', height=300)
         else:
             _waterfall([t('PV dividends + buybacks'), t('PV terminal'), t('Equity value')],
                        [ddm['pv_payouts'] / 1e9, ddm['pv_terminal'] / 1e9, ddm['equity_value'] / 1e9],
-                       ['absolute', 'relative', 'total'], 'Dividend discount model (USD B)')
+                       ['absolute', 'relative', 'total'], 'Dividend discount model (USD B)', height=300)
     sh = r['shares']
     rows = [(t('Equity value'), ui.usd_b(ri['equity_value']), ui.usd_b(ddm['equity_value'])),
             (t('Terminal value share'), f"{ri['pv_terminal'] / ri['equity_value']:.0%}",
@@ -359,20 +359,23 @@ def _sensitivity(data, scen, ke, g, shares, overrides, price, ticker):
     text = [[(f'<b>${x:,.0f}</b><br>{(x / price - 1) * 100:+.0f}%' if not math.isnan(x) else 'N/A') for x in r]
             for r in matrix]
     xl, yl = [f'{x * 100:.2f}%' for x in gs], [f'{k * 100:.2f}%' for k in kes]
-    fig = go.Figure(go.Heatmap(z=matrix, x=xl, y=yl, colorscale=[[0, '#7A2E38'], [0.5, T['surface2']], [1, '#1F6B4A']],
-                               zmid=price, text=text, texttemplate='%{text}', xgap=2, ygap=2,
+    upside = [[(x / price - 1) if not math.isnan(x) else float('nan') for x in r] for r in matrix]
+    reach = max([abs(u) for r in upside for u in r if not math.isnan(u)] + [0.10])
+    fig = go.Figure(go.Heatmap(z=upside, x=xl, y=yl, colorscale=[[0, '#8A2F3B'], [0.5, T['surface2']], [1, '#1F7A52']],
+                               zmid=0, zmin=-reach, zmax=reach, text=text, texttemplate='%{text}', xgap=2, ygap=2,
                                textfont=dict(color=T['text'], family="'IBM Plex Mono', monospace", size=12),
                                hovertemplate='g %{x}<br>Ke %{y}<br>%{text}<extra></extra>',
-                               colorbar=dict(title=dict(text='$/share', font=dict(size=11)), thickness=10,
-                                             outlinewidth=0, tickfont=dict(size=10))))
+                               colorbar=dict(title=dict(text=t('vs price'), font=dict(size=11)), thickness=10,
+                                             outlinewidth=0, tickfont=dict(size=10), tickformat='+.0%')))
     fig.add_shape(type='rect', xref='x', yref='y', x0=1.5, x1=2.5, y0=1.5, y1=2.5, line=dict(color=T['text'], width=1.5))
     fig.update_layout(template='intrinsic', xaxis_title=t('Terminal growth'), yaxis_title=t('Cost of equity'), height=430,
                       hovermode='closest')
     fig.update_xaxes(side='top', showgrid=False)
     fig.update_yaxes(autorange='reversed', showgrid=False)
     _chart(fig, key='bank-sensitivity')
-    st.caption(t('Colour midpoint = market price (${mp:,.2f}). Outlined cell = current inputs. N/A = cost of equity not '
-                 'above growth, or long-run ROE not above growth.', mp=price))
+    st.caption(t('Colour = value vs the market price (${mp:,.2f}): green above, red below, darker further away. Outlined '
+                 'cell = current inputs. N/A = cost of equity not above growth, or long-run ROE not above growth.',
+                 mp=price))
     export = pd.DataFrame(matrix, index=yl, columns=xl)
     export.index.name = 'Cost of equity / Terminal growth'
     st.download_button(t('Download Sensitivity CSV'), export.to_csv(),
@@ -466,7 +469,7 @@ def _final_verdict(ticker, res, price, ke):
         t('<strong>Model agreement:</strong> the dividend model is {g:+.0%} from the excess-return model.',
           g=b['model_gap'] or 0),
     ]
-    render_verdict(prices, price, reasons, f'bank-{ticker}', _chart)
+    render_verdict(prices, price, reasons, f'bank-{ticker}', _chart, flag_tested=False)
 
 
 def _model_data(res, scen, data):
@@ -545,16 +548,18 @@ def render_bank(ticker, header_slot, rf_loader, erp_default, terminal_default, k
     res = bm.run_all(data['history'], ke, g, shares, overrides, data.get('portfolio') or 0.0)
     _strip(header_slot, data, price, shares,
            {'price_source': t('Manual input') if price_manual else 'Yahoo Finance'})
-    nav, pick = st.columns([3, 2], vertical_alignment='bottom')
-    with nav:
-        section = st.segmented_control(t('Dashboard section'),
-                                       options=['Overview', 'Forecast', 'Valuation', 'Sensitivity', 'Risk & return',
+    # Sections get the full width so all tabs fit on one row; the scenario switch sits on its own row.
+    section = st.segmented_control(t('Dashboard section'),
+                                   options=['Overview', 'Forecast', 'Valuation', 'Sensitivity', 'Risk & return',
                                                 'Final verdict', 'Model & Data'],
-                                       format_func=t, default='Overview', key='intrinsic_section_27',
-                                       label_visibility='collapsed') or 'Overview'
+                                   format_func=t, default='Overview', key='intrinsic_section_27',
+                                   label_visibility='collapsed') or 'Overview'
+    _, lab, pick = st.columns([6, 1, 3], vertical_alignment='center')
+    lab.markdown(f'<div class="ix-scen-label">{t("Scenario")}</div>', unsafe_allow_html=True)
     with pick:
         scen = st.segmented_control(t('Scenario'), SCENARIOS, default='base', format_func=scenario,
-                                    key=f'bank_scenario_{ticker}', label_visibility='collapsed') or 'base'
+                                    key=f'bank_scenario_{ticker}',
+                                    label_visibility='collapsed') or 'base'
     if res[scen]['status'] != 'OK':
         ui.state_card(t('Valuation blocked'), '<br>'.join(escape(b) for b in res[scen]['assumptions']['blockers']))
         return

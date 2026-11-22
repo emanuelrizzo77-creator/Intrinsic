@@ -66,14 +66,14 @@ GLOSSARY = {
     'Optimistic': 'What the stock is worth if things go better than expected. Revenue and margin land at the 80th '
                   'percentile of the model\'s past forecast errors (only 1 in 5 past forecasts came out better). It is '
                   'a good outcome, not the best possible one.',
-    'Revenue growth': 'Expected annual change in sales. Model 27 starts from the latest year and slows toward '
+    'Revenue growth': 'Expected annual change in sales. The model starts from the latest year and slows toward '
                       'long-run growth at the speed observed across thousands of companies.',
     'EBIT': 'Earnings before interest and taxes: operating profit.',
     'EBIT margin': 'EBIT as a percentage of revenue.',
     'NOPAT': 'Net operating profit after taxes: EBIT × (1 − tax rate). With R&D capitalised, R&D is added back '
              'and its amortisation charged.',
     'D&A': 'Depreciation and amortisation: non-cash cost of using fixed assets, added back to cash flow.',
-    'CapEx': 'Capital expenditures: cash invested in long-lived assets. In Model 27 CapEx = growth in fixed '
+    'CapEx': 'Capital expenditures: cash invested in long-lived assets. In this model CapEx = growth in fixed '
              'assets + depreciation (+ assets that leave without depreciation), so CapEx and D&A stay consistent.',
     'Change in NWC': 'Change in operating working capital (receivables + inventory − payables, etc.). Negative '
                      'means growth releases cash (e.g. Amazon).',
@@ -166,7 +166,7 @@ def _sidebar_inputs(ticker, probe):
     year1 = gc + (v['growth_start'] - gc) * phi        # what the user actually sees for next year (centre held in year 1)
     overrides = {}
     box = st.sidebar.expander(t('Forecast assumptions'), expanded=False)
-    box.caption(t('Pre-filled with Model 27 values. Change any number to run your own case; changed inputs are labelled '
+    box.caption(t("Pre-filled with the model's values." ' Change any number to run your own case; changed inputs are labelled '
                   '"Your input".'))
     if box.button(t('Reset to model values'), key=f'm27_reset_{ticker}', width='stretch'):
         for k in list(st.session_state):
@@ -551,18 +551,21 @@ def _forecast(results, scen, ticker, data=None):
                        file_name=f'intrinsic_{ticker.lower()}_forecast_{scen}.csv', mime='text/csv')
 
 
-def _waterfall(labels, values, measures, title, caption=None, height=380):
+def _waterfall(labels, values, measures, title, caption=None, height=None):
+    """Horizontal waterfall: labels read left to right without rotation and small steps stay visible."""
+    sign = lambda v, m: '−' if (m == 'relative' and v < 0) else ''
     fig = go.Figure(go.Waterfall(
-        orientation='v', measure=measures, x=labels, y=values,
-        text=[f'${abs(v):,.1f} B' for v in values], textposition='outside',
-        textfont=dict(family="'IBM Plex Mono', monospace", size=10, color=T['text2']),
+        orientation='h', measure=measures, y=labels, x=values,
+        text=[f'{sign(v, m)}${abs(v):,.1f} B' for v, m in zip(values, measures)], textposition='outside',
+        textfont=dict(family="'IBM Plex Mono', monospace", size=11, color=T['text2']), cliponaxis=False,
         connector={'line': {'color': T['line_strong'], 'width': 1}},
         increasing={'marker': {'color': 'rgba(75,203,139,.75)'}},
         decreasing={'marker': {'color': 'rgba(242,112,123,.75)'}},
         totals={'marker': {'color': T['model']}}))
-    fig.update_layout(template='intrinsic', yaxis_title=t('USD billions'), height=height, showlegend=False,
-                      hovermode='closest')
-    fig.update_xaxes(tickfont=dict(family="'IBM Plex Sans', sans-serif", size=11))
+    fig.update_layout(template='intrinsic', xaxis_title=t('USD billions'), showlegend=False, hovermode='closest',
+                      height=height or max(260, 34 * len(labels) + 110), margin=dict(r=70))
+    fig.update_yaxes(autorange='reversed', tickfont=dict(family="'IBM Plex Sans', sans-serif", size=12),
+                     showgrid=False)
     _chart(fig, title, caption)
 
 
@@ -651,13 +654,18 @@ def _sensitivity(data, scen, wacc, g, overrides, market_price, ticker):
     text = [[(f'<b>${x:,.0f}</b><br>{(x / market_price - 1) * 100:+.0f}%' if not math.isnan(x) else 'N/A') for x in r]
             for r in matrix]
     xl, yl = [f'{x * 100:.2f}%' for x in growths], [f'{w * 100:.2f}%' for w in waccs]
-    fig = go.Figure(go.Heatmap(z=matrix, x=xl, y=yl,
-                               colorscale=[[0, '#7A2E38'], [0.5, T['surface2']], [1, '#1F6B4A']], zmid=market_price,
+    # Colour = upside vs the market price on a symmetric scale fitted to this grid, so cells still differ in shade
+    # when the whole grid sits on one side of the price (red below, green above, neutral at the price).
+    upside = [[(x / market_price - 1) if not math.isnan(x) else float('nan') for x in r] for r in matrix]
+    reach = max([abs(u) for r in upside for u in r if not math.isnan(u)] + [0.10])
+    fig = go.Figure(go.Heatmap(z=upside, x=xl, y=yl,
+                               colorscale=[[0, '#8A2F3B'], [0.5, T['surface2']], [1, '#1F7A52']], zmid=0,
+                               zmin=-reach, zmax=reach,
                                text=text, texttemplate='%{text}',
                                textfont=dict(color=T['text'], family="'IBM Plex Mono', monospace", size=12),
                                xgap=2, ygap=2, hovertemplate='Terminal growth %{x}<br>WACC %{y}<br>%{text}<extra></extra>',
-                               colorbar=dict(title=dict(text='$/share', font=dict(size=11)), thickness=10,
-                                             outlinewidth=0, tickfont=dict(size=10))))
+                               colorbar=dict(title=dict(text=t('vs price'), font=dict(size=11)), thickness=10,
+                                             outlinewidth=0, tickfont=dict(size=10), tickformat='+.0%')))
     fig.add_shape(type='rect', xref='x', yref='y', x0=1.5, x1=2.5, y0=1.5, y1=2.5,
                   line=dict(color=T['text'], width=1.5))
     fig.update_layout(template='intrinsic', xaxis_title=t('Terminal growth'), yaxis_title='WACC', height=430,
@@ -665,8 +673,8 @@ def _sensitivity(data, scen, wacc, g, overrides, market_price, ticker):
     fig.update_xaxes(side='top', showgrid=False)
     fig.update_yaxes(autorange='reversed', showgrid=False)
     _chart(fig, key='sensitivity')
-    st.caption(t('Colour midpoint = market price (${mp:,.2f}): green cells are above the market, red below. Outlined cell = '
-                 'current inputs. N/A = WACC not above growth, or no positive terminal profit.', mp=market_price))
+    st.caption(t('Colour = value vs the market price (${mp:,.2f}): green above, red below, darker further away. Outlined '
+                 'cell = current inputs. N/A = WACC not above growth, or no positive terminal profit.', mp=market_price))
     export = pd.DataFrame(matrix, index=[f'{w * 100:.2f}%' for w in waccs], columns=[f'{x * 100:.2f}%' for x in growths])
     export.index.name = 'WACC / Terminal Growth'
     st.download_button(t('Download Sensitivity CSV'), export.to_csv(),
@@ -887,8 +895,8 @@ def _reverse_dcf(ticker, results, scen, data, market_price, wacc, g, overrides, 
                 'not_converged': t('Did not converge'), 'no_value': t('No model value in the range'),
                 'not_valued': t('Not valued'), 'invalid': t('Invalid inputs')}.get(o['status'], o['status'])
 
-    def status_tag(o):
-        return ui.tag(t('Solved'), 'pos') if o['status'] == 'solved' else ui.tag(unsolved(o), 'warn')
+    def status_tag(o):      # short: the reason is already spelled out in the requirement column
+        return ui.tag(t('Solved'), 'pos') if o['status'] == 'solved' else ui.tag(t('Not solved'), 'warn')
 
     go_, mo, wo = out['growth'], out['margin'], out['wacc']
     lo_g, hi_g = go_['bounds'] if 'bounds' in go_ else rv.GROWTH_PREMIUM_BOUNDS
@@ -961,7 +969,7 @@ def _reverse_dcf(ticker, results, scen, data, market_price, wacc, g, overrides, 
             _chart(fig, title, cap, key=f'reverse-{key}')
 
     # E. interpretation, from the computed results only
-    name = data.get('name') or ticker
+    name = (ctx or {}).get('company_name') or data.get('name') or ticker
     notes = []
     if go_['status'] == 'solved':
         more = go_['root'] > 0
@@ -989,8 +997,8 @@ def _reverse_dcf(ticker, results, scen, data, market_price, wacc, g, overrides, 
     warns = [t(rv.WARNING_TEXT[c], **p) for o in (go_, mo, wo) for c, p in o.get('warnings', [])]
     ui.md('<div class="ix-note"><div class="ix-label">' + t('What this means') + '</div><ul>'
           + ''.join(f'<li>{x}</li>' for x in notes) + ''.join(f'<li>{escape(w)}</li>' for w in warns) + '</ul></div>')
-    st.caption(t('Each requirement is solved independently with brentq on f(x) = DCF price(x) − market price, inside fixed '
-                 'economic bounds that are never widened. These are the expectations embedded in the price, not '
+    st.caption(t('Each requirement is solved on its own by searching for the value at which the DCF price equals the '
+                 'market price, inside fixed economic bounds that are never widened. These are the expectations embedded in the price, not '
                  'forecasts, and a gap between price and value is not by itself a buy or sell signal.'))
 
 
@@ -1012,15 +1020,9 @@ def _model_data(results, scen, data):
     ui.md(f'<div style="margin:-2px 0 10px">{legend}</div>')
     body = []
     for k, x in a['drivers'].items():
-        val = x['value']
-        if isinstance(val, list):
-            shown = ', '.join(f'{y:.3g}' for y in val[:5])
-        elif is_number(val):
-            shown = f'{val:.2%}' if abs(val) < 5 and k not in ('year0', 'rd_life') else f'{val:,.4g}'
-        else:
-            shown = str(val)
+        label, shown = _driver_display(k, x['value'])
         src = x['source']
-        body.append(('', [(f'<span class="ix-mono">{escape(k)}</span>', ''), (escape(shown), ''),
+        body.append(('', [(escape(label), ''), (escape(shown), ''),
                           (ui.tag(t(SOURCE_BADGE.get(src, src)), SOURCE_TAG_KIND.get(src, 'plain')), 'code'),
                           (escape(str(x['note'])), 'wrap')]))
     ui.md(ui.html_table([t('Driver'), t('Value'), t('Source'), t('Explanation')], body, ['', '', 'l', 'l']))
@@ -1045,6 +1047,57 @@ def _model_data(results, scen, data):
               + ''.join(f'<li>{escape(str(c))}</li>' for c in checks) + '</ul></div>')
     st.caption(t('Method: driver-based FCFF with panel-calibrated mean reversion (2,578 US companies), PP&E roll-forward, full '
                  'operating NWC, capitalised R&D and steady-state terminal reinvestment.'))
+
+
+# Readable name and unit of each engine driver (Model & Data table). Unknown keys fall back to a humanised name.
+DRIVER_DISPLAY = {
+    'revenue0': ('Revenue, latest year', 'usd'), 'year0': ('Latest fiscal year', 'int'),
+    'growth_start': ('Revenue growth, latest year', 'pct'), 'terminal_growth': ('Terminal growth', 'pct'),
+    'growth_center': ('Panel median growth (anchor)', 'pct'),
+    'growth_fade': ('Share of excess growth kept each year', 'pct'),
+    'margin_fade': ('Share of the margin gap kept each year', 'pct'),
+    'intensity_fade': ('Share of the capital-intensity gap kept each year', 'pct'),
+    'margin_start': ('Operating margin, latest year', 'pct'), 'margin_target': ('Operating margin, long run', 'pct'),
+    'tax_start': ('Tax rate, latest year', 'pct'), 'tax_terminal': ('Tax rate, long run', 'pct'),
+    'net_ppe0': ('Net PP&E, latest', 'usd'), 'intensity_start': ('Net PP&E / revenue, latest', 'pct'),
+    'intensity_target': ('Net PP&E / revenue, long run', 'pct'), 'dep_rate': ('Depreciation rate', 'pct'),
+    'amortization0': ('Acquired-intangible amortisation, latest', 'usd'),
+    'nwc0': ('Operating working capital, latest', 'usd'),
+    'nwc_ratio_start': ('Working capital / revenue, latest', 'pct'),
+    'nwc_ratio_target': ('Working capital / revenue, long run', 'pct'),
+    'rd_life': ('R&D amortisation life', 'years'), 'rd_history': ('R&D spend, oldest to latest', 'usd_list'),
+    'research_asset0': ('Capitalised R&D asset, latest', 'usd'), 'rd_ratio_start': ('R&D / revenue, latest', 'pct'),
+    'rd_ratio_target': ('R&D / revenue, long run', 'pct'), 'ppe_leakage': ('PP&E growth not explained by CapEx', 'pct'),
+    'ronic': ('Return on new capital after year 10', 'ronic'), 'wacc': ('Discount rate (WACC)', 'pct'),
+    'failure_prob': ('Probability of failure', 'pct'), 'profit_years': ('Years to reach the industry margin', 'years'),
+    'revenue_band': ('Revenue error band, years 1-5', 'pct_list'),
+    'margin_band': ('Margin error band, years 1-5', 'pct_list'),
+}
+RONIC_TEXT = {'steady_state': 'Steady state (advantages persist)', 'wacc': 'Equal to WACC (no excess returns)'}
+
+
+def _driver_display(key, val):
+    """(label, formatted value) for one engine driver."""
+    label, kind = DRIVER_DISPLAY.get(key, (key.replace('_', ' ').capitalize(), None))
+    if isinstance(val, list):
+        nums = [v for v in val if is_number(v)]
+        if kind == 'usd_list':
+            shown = ' · '.join(ui.usd_b(v) for v in nums[:5])
+        else:
+            shown = ' · '.join(f'{v:.1%}' if kind == 'pct_list' else f'{v:.3g}' for v in nums[:5])
+    elif not is_number(val):
+        shown = t(RONIC_TEXT.get(val, str(val))) if kind == 'ronic' else str(val)
+    elif kind == 'usd':
+        shown = ui.usd_b(val)
+    elif kind == 'int':
+        shown = f'{val:.0f}'
+    elif kind == 'years':
+        shown = t('{n:g} years', n=val)
+    elif kind == 'pct' or (kind is None and abs(val) < 5):
+        shown = f'{val:.2%}'
+    else:
+        shown = f'{val:,.4g}'
+    return t(label), shown
 
 
 # ------------------------------------------------------------------
@@ -1100,13 +1153,14 @@ def render_model_27(ticker, wacc, terminal_growth, market_price=None, market_sha
         for b in probe['blockers']:
             st.write('• ' + b)
         return
-    nav, pick = st.columns([3, 2], vertical_alignment='bottom')
-    with nav:
-        section = st.segmented_control(t('Dashboard section'),
-                                       options=['Overview', 'Forecast', 'Valuation', 'Sensitivity', 'Risk & return',
+    # Sections get the full width so all tabs fit on one row; the scenario switch sits on its own row.
+    section = st.segmented_control(t('Dashboard section'),
+                                   options=['Overview', 'Forecast', 'Valuation', 'Sensitivity', 'Risk & return',
                                                 'Reverse DCF', 'Final verdict', 'Model & Data'],
-                                       format_func=t, default='Overview', key='intrinsic_section_27',
-                                       label_visibility='collapsed') or 'Overview'
+                                   format_func=t, default='Overview', key='intrinsic_section_27',
+                                   label_visibility='collapsed') or 'Overview'
+    _, lab, pick = st.columns([6, 1, 3], vertical_alignment='center')
+    lab.markdown(f'<div class="ix-scen-label">{t("Scenario")}</div>', unsafe_allow_html=True)
     with pick:
         scen = st.segmented_control(t('Scenario'), SCENARIOS, default='base', format_func=scenario,
                                     key=f'm27_scenario_{ticker}', help=_term('Scenario')[1],

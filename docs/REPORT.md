@@ -264,6 +264,38 @@ the sample still trailed the mega-cap-led S&P 500 by a median 35% over five year
 spreads, industry margins and the 25% long-run tax rate are used for every year (look-ahead); fade speeds come
 from the full panel; foreign filers are absent; and 2012–2020 is one market regime.
 
+### 7.6 From Buy / Hold / Sell to an overvaluation flag (November 2026)
+
+Section 7.5 found no edge on the Buy side and one clear pattern at the low end, so the dashboard no longer
+headlines Buy / Hold / Sell. It shows an **overvaluation flag**, raised when fewer than 22.5% of the Monte Carlo
+valuations exceed the market price. That cutoff is the upper edge of the bottom quintile in section 7.5, chosen
+after seeing those data, so before testing it the rule, the confirmation sample and the pass criterion were frozen
+and committed (`validation/results/verdict_flag_design.json`). Confirmation sample: the same held-out companies,
+original 10-Ks for fiscal years 2021–2022 (later than every exploratory origin), valued with the identical
+procedure (`python validation/verdict_backtest.py fresh`, results in `validation/results/verdict_flag_validation.json`).
+
+| | Exploratory, 2012–2020 | Confirmation, 2021–2022 |
+|---|---|---|
+| Valuations (companies) | 756 (129) | 272 (146) |
+| Flagged | 148 (61 companies) | 73 (59 companies) |
+| Median 3-year return vs SPY, flagged / rest | −24.9% / −12.0% | −61.4% / −34.5% |
+| Share beating SPY over 3 years, flagged / rest | 32% / 42% | 27% / 27% |
+| Mean log excess return, flagged − rest, 3 years [95%] | −22.2% [−45.1%, −4.6%] | −13.2% [−39.8%, +9.5%] |
+| Same, 1 year | −8.0% [−17.0%, −0.2%] | −15.5% [−28.4%, −4.4%] |
+
+**Decision under the frozen rule: directionally consistent, not confirmed.** The 3-year difference has the
+predicted sign but its interval includes zero. The 1-year difference, a secondary measure, excludes zero. In
+2021–2022 flagged and unflagged valuations beat SPY equally often; the flagged ones lost more when they lost.
+
+The dashboard reports exactly this status next to the flag and reads it from the result file, so a later rerun
+updates the page. "No flag" is stated not to be a buy signal. The flag is shown as untested for banks and
+insurers (a different engine) and whenever the Monte Carlo is unavailable. The zone shares (below the price,
+within the margin, above it) remain as a description of the distribution.
+
+Limits: those of section 7.5, plus a short window (two fiscal years sharing the 2022 drawdown, when the whole
+cohort trailed the mega-cap-led S&P 500 by a median 40% over three years) and no size or sector matching, so part
+of the difference can be size or sector exposure.
+
 ## 8. Case study: Microsoft
 
 *Figures computed on 14 November 2026; the live application updates market inputs, so values move slightly.*
@@ -356,14 +388,15 @@ the calibrated fade is fast, and also why the model will undervalue the rare com
   the central 60% of the errors covers 49–64% of held-out errors depending on size and horizon, and the
   "revenue and margin both bad" corner occurs in 8.5% of held-out windows against 4% if they were
   independent. After year 5 the margin shift kept is the median of years 3–5, so a one-year write-off does
-  not become permanent. Buy is the share of valuations above the price plus a margin of safety (15% by default),
-  Sell the share below the price minus that margin, Hold the rest; Buy or Sell needs a majority. The page shows
+  not become permanent. The headline is an overvaluation flag, raised when fewer than 22.5% of the valuations exceed
+  the market price (section 7.6); the page also shows the shares of valuations above the price plus a margin of
+  safety (15% by default), below the price minus that margin and in between, as a description, not a call. The page shows
   where the three scenarios fall in the simulation (Microsoft: conservative p16, base p57, optimistic p84 —
   so treating them as the 20th/80th percentiles was close but not exact) and the simulation's standard error.
   The revenue and margin errors are measured; the discount-rate and growth spreads are assumptions; the
   probabilities are conditional on the model and are not calibrated against realised returns (a historical
-  backtest, section 7.5, finds the signal weak). The buy and sell zones are thresholds on the model value, not prices
-  to trade at. Banks keep the scenario-based fit (a split lognormal through the three scenarios).
+  backtest, section 7.5, finds the signal weak). The upper and lower zones are thresholds on the model value, not
+  prices to trade at. Banks keep the scenario-based fit (a split lognormal through the three scenarios).
 - **Forecast**: reported history and the three scenarios, a statement-style table (actuals vs estimates) and
   CSV export.
 - **Valuation**: the equity bridge, the build-up of value year by year and the bridge from enterprise to equity
@@ -396,7 +429,8 @@ lacks a translation. The **SEC company search** opens any registrant under a vis
   value per share +$0.94; Amazon +$0.06. The worked example in section 8.2 predates this fix (1.0% debt weight).
 - **Market data** comes from Yahoo Finance and can be unavailable or rate-limited.
 
-**Next steps:** an out-of-sample test of the path to profitability, a survivorship-free rerun of the verdict backtest
+**Next steps:** a size- and sector-matched test of the overvaluation flag on a longer later period, an out-of-sample
+test of the path to profitability, a survivorship-free rerun of the verdict backtest
 (delisted prices from a point-in-time source), a backtest of the bank and insurer engine, and segment-weighted betas.
 
 ## 11. Reproducibility

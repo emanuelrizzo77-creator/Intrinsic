@@ -31,8 +31,8 @@ ES = {
     'Equity valuation workspace': 'Espacio de valoración de acciones',
     'Equity valuation': 'Valoración de acciones',
     'Language': 'Idioma',
-    'INTRINSIC · Model 27 · Data: SEC EDGAR, Yahoo Finance, Damodaran (Jan 2026)':
-        'INTRINSIC · Modelo 27 · Datos: SEC EDGAR, Yahoo Finance, Damodaran (ene 2026)',
+    'INTRINSIC · Data: SEC EDGAR, Yahoo Finance, Damodaran (Jan 2026)':
+        'INTRINSIC · Datos: SEC EDGAR, Yahoo Finance, Damodaran (ene 2026)',
     'Student portfolio project — not a professional investment tool or investment advice':
         'Proyecto de portafolio de un estudiante — no es una herramienta profesional ni asesoría de inversión',
 
@@ -208,9 +208,9 @@ ES = {
 
     # ---- forecast assumptions (sidebar)
     'Forecast assumptions': 'Supuestos de proyección',
-    'Pre-filled with Model 27 values. Change any number to run your own case; changed inputs are labelled '
+    "Pre-filled with the model's values." ' Change any number to run your own case; changed inputs are labelled '
     '"Your input".':
-        'Precargados con los valores del Modelo 27. Cambia cualquier número para correr tu propio caso; los datos '
+        'Precargados con los valores del modelo. Cambia cualquier número para correr tu propio caso; los datos '
         'cambiados se marcan como "Tu dato".',
     # ---- verdict audit (November 2026)
     'Monte Carlo distribution of the model value (1,000 valuations), split at the market price ± the margin of safety':
@@ -269,8 +269,8 @@ ES = {
         '<strong>Margen:</strong> {why}: ningún margen de largo plazo entre {lo:.0%} y {hi:.0%} reproduce {p} con la trayectoria de ingresos de Intrinsic.',
     'Did not converge':
         'No convergió',
-    'Each requirement is solved independently with brentq on f(x) = DCF price(x) − market price, inside fixed economic bounds that are never widened. These are the expectations embedded in the price, not forecasts, and a gap between price and value is not by itself a buy or sell signal.':
-        'Cada requisito se resuelve por separado con brentq sobre f(x) = precio DCF(x) − precio de mercado, dentro de límites económicos fijos que nunca se amplían. Son las expectativas incorporadas en el precio, no pronósticos, y una diferencia entre precio y valor no es por sí sola una señal de compra o venta.',
+    'Each requirement is solved on its own by searching for the value at which the DCF price equals the market price, inside fixed economic bounds that are never widened. These are the expectations embedded in the price, not forecasts, and a gap between price and value is not by itself a buy or sell signal.':
+        'Cada requisito se resuelve por separado buscando el valor con el que el precio DCF iguala al precio de mercado, dentro de límites económicos fijos que nunca se amplían. Son las expectativas incorporadas en el precio, no pronósticos, y una diferencia entre precio y valor no es por sí sola una señal de compra o venta.',
     "Each row is solved on its own, holding everything else at Intrinsic's values":
         'Cada fila se resuelve por separado, manteniendo todo lo demás en los valores de Intrinsic',
     'Historical (latest year)':
@@ -397,6 +397,105 @@ ES = {
     'Sensitivity': 'Sensibilidad',
     'Model & Data': 'Modelo y datos',
     'Risk & return': 'Riesgo y rendimiento',
+    # ---- readable driver names (Model & Data) and other November 2026 labels
+    'Revenue, latest year': 'Ingresos, último año',
+    'Latest fiscal year': 'Último año fiscal',
+    'Revenue growth, latest year': 'Crecimiento de ingresos, último año',
+    'Panel median growth (anchor)': 'Crecimiento mediano del panel (ancla)',
+    'Share of excess growth kept each year': 'Parte del crecimiento en exceso que se mantiene cada año',
+    'Share of the margin gap kept each year': 'Parte de la brecha de margen que se mantiene cada año',
+    'Share of the capital-intensity gap kept each year':
+        'Parte de la brecha de intensidad de capital que se mantiene cada año',
+    'Operating margin, latest year': 'Margen operativo, último año',
+    'Operating margin, long run': 'Margen operativo, largo plazo',
+    'Tax rate, latest year': 'Tasa de impuestos, último año',
+    'Tax rate, long run': 'Tasa de impuestos, largo plazo',
+    'Net PP&E, latest': 'PP&E neto, último',
+    'Net PP&E / revenue, latest': 'PP&E neto / ingresos, último',
+    'Net PP&E / revenue, long run': 'PP&E neto / ingresos, largo plazo',
+    'Depreciation rate': 'Tasa de depreciación',
+    'Acquired-intangible amortisation, latest': 'Amortización de intangibles adquiridos, último',
+    'Operating working capital, latest': 'Capital de trabajo operativo, último',
+    'Working capital / revenue, latest': 'Capital de trabajo / ingresos, último',
+    'Working capital / revenue, long run': 'Capital de trabajo / ingresos, largo plazo',
+    'R&D amortisation life': 'Vida de amortización de I+D',
+    'R&D spend, oldest to latest': 'Gasto en I+D, del más antiguo al último',
+    'Capitalised R&D asset, latest': 'Activo de I+D capitalizado, último',
+    'R&D / revenue, latest': 'I+D / ingresos, último',
+    'R&D / revenue, long run': 'I+D / ingresos, largo plazo',
+    'PP&E growth not explained by CapEx': 'Crecimiento de PP&E no explicado por el CapEx',
+    'Return on new capital after year 10': 'Retorno sobre capital nuevo después del año 10',
+    'Steady state (advantages persist)': 'Estado estable (las ventajas persisten)',
+    'Equal to WACC (no excess returns)': 'Igual al WACC (sin retornos en exceso)',
+    'Years to reach the industry margin': 'Años para alcanzar el margen de la industria',
+    'Revenue error band, years 1-5': 'Banda de error de ingresos, años 1-5',
+    'Margin error band, years 1-5': 'Banda de error de margen, años 1-5',
+    '{n:g} years': '{n:g} años',
+    'Not solved': 'Sin solución',
+    'vs price': 'vs precio',
+    'Colour = value vs the market price (${mp:,.2f}): green above, red below, darker further away. Outlined cell = '
+    'current inputs. N/A = WACC not above growth, or no positive terminal profit.':
+        'Color = valor frente al precio de mercado (${mp:,.2f}): verde por encima, rojo por debajo, más oscuro cuanto '
+        'más lejos. Celda resaltada = datos actuales. N/A = WACC no mayor que el crecimiento, o sin utilidad terminal '
+        'positiva.',
+    'Colour = value vs the market price (${mp:,.2f}): green above, red below, darker further away. Outlined cell = '
+    'current inputs. N/A = cost of equity not above growth, or long-run ROE not above growth.':
+        'Color = valor frente al precio de mercado (${mp:,.2f}): verde por encima, rojo por debajo, más oscuro cuanto '
+        'más lejos. Celda resaltada = datos actuales. N/A = costo del patrimonio no mayor que el crecimiento, o ROE de '
+        'largo plazo no mayor que el crecimiento.',
+    'Tap » at the top left to change company or edit assumptions.':
+        'Toca » arriba a la izquierda para cambiar de empresa o editar los supuestos.',
+    'Yahoo Finance is not responding, so the last price retrieved ({ts} UTC) is used. Values may be out of date.':
+        'Yahoo Finance no responde, así que se usa el último precio obtenido ({ts} UTC). Los valores pueden estar '
+        'desactualizados.',
+    # ---- overvaluation flag (November 2026)
+    "Whether today's price looks stretched against the model, and what that has meant in past tests":
+        'Si el precio de hoy luce exigente frente al modelo, y qué ha significado eso en pruebas pasadas',
+    'Overvaluation flag': 'Alerta de sobrevaloración',
+    'Overvalued': 'Sobrevalorada',
+    'No flag': 'Sin alerta',
+    'Not tested': 'No probada',
+    'Track record': 'Historial',
+    '{p:.0%} of model valuations exceed the price · flag below {c:.1%}':
+        '{p:.0%} de las valoraciones del modelo superan el precio · alerta por debajo de {c:.1%}',
+    'Median 3-year return against the S&P 500 in past tests, flagged valuations vs the rest:':
+        'Rendimiento mediano a 3 años frente al S&P 500 en pruebas pasadas, valoraciones con alerta vs el resto:',
+    '{per}: {a:+.0%} vs {b:+.0%} ({n} flagged)': '{per}: {a:+.0%} vs {b:+.0%} ({n} con alerta)',
+    'No flag is not a buy signal: in past tests, valuations the model rated cheapest did not beat the S&P 500. The flag '
+    'only marks prices the model finds hard to justify.':
+        'Sin alerta no es una señal de compra: en pruebas pasadas, las valoraciones que el modelo veía más baratas no '
+        'superaron al S&P 500. La alerta solo marca precios que el modelo encuentra difíciles de justificar.',
+    'The flag was tested on non-financial companies valued with the cash-flow model only. For banks and insurers the '
+    'distribution below describes the model, without a track record.':
+        'La alerta solo se probó en empresas no financieras valoradas con el modelo de flujos de caja. Para bancos y '
+        'aseguradoras, la distribución de abajo describe el modelo, sin historial.',
+    'No backtest results are available in this deployment.':
+        'No hay resultados de backtest disponibles en esta instalación.',
+    'Confirmed on a later period': 'Confirmada en un periodo posterior',
+    'Same direction on a later period, not statistically confirmed':
+        'Misma dirección en un periodo posterior, sin confirmación estadística',
+    'Not supported on a later period': 'No respaldada en un periodo posterior',
+    'Exploratory: found and measured on the same data': 'Exploratoria: hallada y medida con los mismos datos',
+    'Frozen rule re-tested on {n} later valuations ({per}): flagged minus rest {d:+.0%} in mean log return over 3 '
+    'years{ci}.':
+        'Regla congelada y probada de nuevo en {n} valoraciones posteriores ({per}): con alerta menos el resto '
+        '{d:+.0%} en rendimiento logarítmico medio a 3 años{ci}.',
+    ', 95% interval {lo:+.0%} to {hi:+.0%}': ', intervalo de 95% de {lo:+.0%} a {hi:+.0%}',
+    'Width of the middle zone around the market price in the charts below. It does not change the flag, which compares '
+    'value with the price itself.':
+        'Ancho de la zona central alrededor del precio de mercado en los gráficos de abajo. No cambia la alerta, que '
+        'compara el valor con el precio mismo.',
+    'Share of model valuations in each zone': 'Parte de las valoraciones del modelo en cada zona',
+    'Below price': 'Bajo el precio',
+    'Within margin': 'Dentro del margen',
+    'Above price': 'Sobre el precio',
+    'Upper zone: model value above': 'Zona superior: valor del modelo mayor que',
+    'Lower zone: model value below': 'Zona inferior: valor del modelo menor que',
+    '{n:,} valuations · ±{se:.1f} points on the probability': '{n:,} valoraciones · ±{se:.1f} puntos en la probabilidad',
+    'Backtest biases: only companies still listed today, and 2026 industry betas and spreads. Details in the technical '
+    'report, section 7.5.':
+        'Sesgos del backtest: solo empresas que cotizan hoy, y betas y diferenciales de industria de 2026. Detalles en el '
+        'informe técnico, sección 7.5.',
     # ---- final verdict
     'Final verdict': 'Veredicto final',
     "What the model's numbers say about buying, holding or selling at today's price":
@@ -1055,7 +1154,7 @@ GLOSSARY_ES = {
     'Scenario': ('Escenario', 'Conservador y optimista usan los percentiles 20 y 80 de los errores reales fuera de '
                  'muestra del modelo para ingresos y margen. El conservador además supone que las ventajas '
                  'competitivas se desvanecen (las nuevas inversiones solo rinden el WACC).'),
-    'Revenue growth': ('Crecimiento de ingresos', 'Cambio anual esperado en las ventas. El Modelo 27 parte del último '
+    'Revenue growth': ('Crecimiento de ingresos', 'Cambio anual esperado en las ventas. El modelo parte del último '
                        'año y se desacelera hacia el crecimiento de largo plazo a la velocidad observada en miles de '
                        'empresas.'),
     'EBIT': ('EBIT', 'Utilidad antes de intereses e impuestos: utilidad operativa.'),
@@ -1064,7 +1163,7 @@ GLOSSARY_ES = {
               'capitalizado, el I+D se suma de vuelta y se carga su amortización.'),
     'D&A': ('D&A', 'Depreciación y amortización: costo no monetario de usar activos fijos, que se suma de vuelta al '
             'flujo de caja.'),
-    'CapEx': ('CapEx', 'Inversión de capital: efectivo invertido en activos de largo plazo. En el Modelo 27, CapEx = '
+    'CapEx': ('CapEx', 'Inversión de capital: efectivo invertido en activos de largo plazo. En este modelo, CapEx = '
               'crecimiento del activo fijo + depreciación (+ activos que salen sin depreciarse), así CapEx y D&A son '
               'consistentes.'),
     'Change in NWC': ('Cambio en capital de trabajo', 'Cambio en el capital de trabajo operativo (cuentas por cobrar + '

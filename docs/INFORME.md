@@ -283,6 +283,41 @@ calificación, los márgenes de industria y la tasa impositiva de largo plazo de
 velocidades de convergencia vienen del panel completo; no hay emisores extranjeros; y 2012–2020 es un solo régimen de
 mercado.
 
+### 7.6 De Comprar / Mantener / Vender a una alerta de sobrevaloración (noviembre de 2026)
+
+La sección 7.5 no encontró ventaja en el lado de compra y sí un patrón claro en el extremo bajo, así que el
+dashboard ya no destaca Comprar / Mantener / Vender. Muestra una **alerta de sobrevaloración**, que se activa cuando
+menos del 22,5% de las valoraciones del Monte Carlo superan el precio de mercado. Ese umbral es el borde superior del
+quintil inferior de la sección 7.5, elegido después de ver esos datos; por eso, antes de probarlo, la regla, la
+muestra de confirmación y el criterio de aprobación se congelaron y se registraron en git
+(`validation/results/verdict_flag_design.json`). Muestra de confirmación: las mismas empresas fuera de la
+calibración, 10-K originales de los años fiscales 2021–2022 (posteriores a todos los del análisis exploratorio),
+valoradas con el mismo procedimiento (`python validation/verdict_backtest.py fresh`, resultados en
+`validation/results/verdict_flag_validation.json`).
+
+| | Exploratorio, 2012–2020 | Confirmación, 2021–2022 |
+|---|---|---|
+| Valoraciones (empresas) | 756 (129) | 272 (146) |
+| Con alerta | 148 (61 empresas) | 73 (59 empresas) |
+| Rendimiento mediano a 3 años vs SPY, con alerta / resto | −24,9% / −12,0% | −61,4% / −34,5% |
+| Parte que supera al SPY a 3 años, con alerta / resto | 32% / 42% | 27% / 27% |
+| Exceso log medio, con alerta − resto, 3 años [95%] | −22,2% [−45,1%, −4,6%] | −13,2% [−39,8%, +9,5%] |
+| Igual, 1 año | −8,0% [−17,0%, −0,2%] | −15,5% [−28,4%, −4,4%] |
+
+**Decisión con la regla congelada: misma dirección, sin confirmación.** La diferencia a 3 años tiene el signo
+esperado, pero su intervalo incluye el cero. La diferencia a 1 año, una medida secundaria, lo excluye. En 2021–2022
+las valoraciones con y sin alerta superaron al SPY con la misma frecuencia; las que tenían alerta perdieron más
+cuando perdieron.
+
+El dashboard informa exactamente este estado junto a la alerta y lo lee del archivo de resultados, así que una
+nueva corrida actualiza la página. Se aclara que "sin alerta" no es una señal de compra. La alerta aparece como no
+probada para bancos y aseguradoras (otro motor) y cuando el Monte Carlo no está disponible. Las partes por zona (bajo
+el precio, dentro del margen, sobre el precio) se mantienen como descripción de la distribución.
+
+Límites: los de la sección 7.5, más una ventana corta (dos años fiscales que comparten la caída de 2022, cuando toda
+la cohorte quedó por debajo del S&P 500, liderado por las megaempresas, en una mediana de 40% a tres años) y sin
+emparejar por tamaño ni sector, así que parte de la diferencia puede deberse a esas exposiciones.
+
 ## 8. Caso de estudio: Microsoft
 
 *Cifras calculadas el 14 de noviembre de 2026; la aplicación en vivo actualiza los datos de mercado, así que los
@@ -378,14 +413,15 @@ sostenga.
   central de los errores cubre entre 49% y 64% de los errores de esas empresas según tamaño y horizonte, y la
   esquina "ingresos y margen malos a la vez" ocurre en 8,5% de las ventanas, frente a 4% si fueran
   independientes. Después del año 5 el desvío de margen que se mantiene es la mediana de los años 3–5, para que
-  un cargo puntual no se vuelva permanente. Comprar es la parte de las valoraciones por encima del precio más un
-  margen de seguridad (15% por defecto), Vender la parte por debajo del precio menos ese margen, y Mantener el
-  resto; Comprar o Vender necesitan mayoría. La página muestra dónde caen los tres escenarios en la simulación
+  un cargo puntual no se vuelva permanente. Lo principal es una alerta de sobrevaloración, que se activa cuando menos del
+  22,5% de las valoraciones superan el precio de mercado (sección 7.6); la página también muestra la parte de las
+  valoraciones por encima del precio más un margen de seguridad (15% por defecto), por debajo del precio menos ese
+  margen y en medio, como descripción, no como recomendación. La página muestra dónde caen los tres escenarios en la simulación
   (Microsoft: conservador p16, base p57, optimista p84; tratarlos como percentiles 20 y 80 era aproximado, no
   exacto) y el error estándar de la simulación. Los errores de ingresos y margen están medidos; las dispersiones
   de la tasa de descuento y del crecimiento son supuestos; las probabilidades están condicionadas al modelo y no
   calibradas con rendimientos realizados (el backtest histórico de la sección 7.5 encuentra que la señal es débil). Las
-  zonas de compra y venta son umbrales sobre el valor del modelo, no precios a los que operar. Los bancos
+  zonas superior e inferior son umbrales sobre el valor del modelo, no precios a los que operar. Los bancos
   mantienen el ajuste por escenarios (una lognormal dividida que pasa por los tres escenarios).
 - **Resumen**: valor intrínseco, precio de mercado y potencial implícito; el rango de conservador a optimista
   frente al precio de mercado; valor de la empresa y del patrimonio; un veredicto en lenguaje simple y el
@@ -425,7 +461,8 @@ algún texto no tiene traducción. El **buscador SEC** abre cualquier empresa re
   la deuda de 1,0%).
 - **Datos de mercado** de Yahoo Finance, que pueden no estar disponibles o tener límites de uso.
 
-**Próximos pasos:** una prueba fuera de muestra del camino a la rentabilidad, repetir el backtest del veredicto sin
+**Próximos pasos:** una prueba de la alerta de sobrevaloración emparejada por tamaño y sector en un periodo posterior
+más largo, una prueba fuera de muestra del camino a la rentabilidad, repetir el backtest del veredicto sin
 sesgo de supervivencia (precios de empresas que dejaron de cotizar de una fuente histórica),
 un backtest del motor de bancos y aseguradoras, y betas ponderadas por segmento.
 

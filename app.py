@@ -51,6 +51,10 @@ def cargar_tasa_libre_riesgo():
 @st.cache_data(ttl=900, show_spinner=False)
 def cargar_referencia_mercado(ticker):
     return obtener_referencia_mercado(ticker)
+@st.cache_resource(show_spinner=False)
+def _last_good_market():
+    """Last market reference fetched per ticker in this server process: a labelled fallback when Yahoo fails."""
+    return {}
 
 # Design system (tokens, CSS, chart template) lives in intrinsic/ui/theme.py — presentation only.
 st.markdown(ui_theme.CSS, unsafe_allow_html=True)
@@ -193,7 +197,8 @@ st.markdown(
         <span>·</span><span>{t("Research tool, not investment advice")}</span></div>
       <div class="ix-name"><h1>{html_escape(company_name)}</h1><span class="ix-ticker">{html_escape(ticker)}</span></div>
     </div><div>{ui.tag(t("Universal engine · beta"), "warn") if new_company else ui.tag(t("Top 25 · fully tested"), "plain")}</div>
-    </div>""", unsafe_allow_html=True,
+    </div>
+    <div class="ix-mobile-hint">{t("Tap » at the top left to change company or edit assumptions.")}</div>""", unsafe_allow_html=True,
 )
 # Filled by the dashboard once SEC and market data are loaded (company metadata strip).
 header_strip = st.container()
@@ -463,9 +468,14 @@ reference_mode = mkt_box.radio(
 try:
     with st.spinner(t("Loading market reference...")):
         market_reference = cargar_referencia_mercado(ticker)
+    _last_good_market()[ticker] = market_reference
 except Exception as error:
-    market_reference = None
-    mkt_box.warning(t("Market reference unavailable: {err}", err=error))
+    market_reference = _last_good_market().get(ticker)
+    if market_reference is not None:
+        st.warning(t("Yahoo Finance is not responding, so the last price retrieved ({ts} UTC) is used. Values may be "
+                     "out of date.", ts=str(market_reference['retrieved_at'])[:16].replace('T', ' ')))
+    else:
+        mkt_box.warning(t("Market reference unavailable: {err}", err=error))
 
 if reference_mode == "Automatic":
     if market_reference is None:
@@ -528,6 +538,7 @@ assumption_status.markdown(
 
 render_model_27(ticker, wacc, terminal_growth, market_price, shares_outstanding, context={
     "slot": header_strip,
+    "company_name": company_name,
     "price_mode": "manual" if _price_manual else "auto",
     "price_source": (t("Manual input") if _price_manual else
                      t("Yahoo Finance · {ts} UTC", ts=str(market_reference['retrieved_at'])[:16].replace('T', ' '))),
