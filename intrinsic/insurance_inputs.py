@@ -105,15 +105,9 @@ def operating_history(rows, extra, separate, tax=TAX_RATE, dividend_yield=DIVIDE
     return out, notes
 
 
-def load_insurance_inputs(ticker, last_n=10, market=None):
-    """Insurer history for the equity engine. `market` (price, market_cap) supplies the share count when the SEC
-    cover page has no current total (several share classes, e.g. Berkshire). Raises DataUnavailable."""
-    cik, name = lookup_cik(ticker)
-    profile = submissions_cached(cik)
-    decision = classify_sic(profile.get('sic'))
-    if decision.model != 'insurance_equity':
-        raise DataUnavailable(f'{ticker} is not classified as an insurer (SIC {profile.get("sic")}).')
-    payload = companyfacts_cached(cik)
+def insurance_history(payload, last_n=10):
+    """Operating history from a CompanyFacts payload (any vintage, e.g. a point-in-time copy).
+    Returns (rows, provenance, separate, notes, blockers); rows is empty when nothing usable exists."""
     rows, provenance = build_history(payload, last_n=last_n + 1)
     extra = {k: annual_flows(payload, tags) for k, tags in FLOWS.items()}
     extra.update({k: annual_points(payload, tags) for k, tags in POINTS.items()})
@@ -121,7 +115,7 @@ def load_insurance_inputs(ticker, last_n=10, market=None):
         if s:
             provenance[k] = s[max(s)]['tag']
     if not rows:
-        raise DataUnavailable('No annual periods with net income and equity.')
+        return [], provenance, False, [], ['No annual periods with net income and equity.']
     latest = rows[-1]
     fv, cost = (_v(extra['Equity securities (fair value)'], latest['Fiscal year end']),
                 _v(extra['Equity securities (cost)'], latest['Fiscal year end']))
@@ -135,11 +129,12 @@ def load_insurance_inputs(ticker, last_n=10, market=None):
                 and is_number(_v(extra['Equity securities (cost)'], r['Fiscal year end']))]
     rows, notes = operating_history(rows, extra, separate)
     rows = rows[-last_n:]
-    if rows:
-        rows[-1]['Earnings basis'] = 'operating earnings (net income to common excluding equity-security gains)'
-        rows[-1]['Book basis'] = ('Operating book value (common equity − AOCI − equity portfolio net of tax)'
-                                  if separate else 'Operating book value (common equity − AOCI)')
     blockers = []
+    if not rows:
+        return [], provenance, separate, notes, ['No annual periods with the inputs the insurer model needs.']
+    rows[-1]['Earnings basis'] = 'operating earnings (net income to common excluding equity-security gains)'
+    rows[-1]['Book basis'] = ('Operating book value (common equity − AOCI − equity portfolio net of tax)'
+                              if separate else 'Operating book value (common equity − AOCI)')
     if len(rows) < 4:
         blockers.append(f'Only {len(rows)} annual periods with the inputs the insurer model needs; at least 4.')
     if not is_number(rows[-1].get('Net income to common')):
@@ -150,8 +145,22 @@ def load_insurance_inputs(ticker, last_n=10, market=None):
         blockers.append('Fewer than three years of operating return on equity.')
     if not any(is_number(r.get('Investment gains')) for r in rows):
         notes.append('No equity-securities gains tagged: operating earnings equal reported net income.')
+    return rows, provenance, separate, notes, blockers
+
+
+def load_insurance_inputs(ticker, last_n=10, market=None):
+    """Insurer history for the equity engine. `market` (price, market_cap) supplies the share count when the SEC
+    cover page has no current total (several share classes, e.g. Berkshire). Raises DataUnavailable."""
+    cik, name = lookup_cik(ticker)
+    profile = submissions_cached(cik)
+    decision = classify_sic(profile.get('sic'))
+    if decision.model != 'insurance_equity':
+        raise DataUnavailable(f'{ticker} is not classified as an insurer (SIC {profile.get("sic")}).')
+    payload = companyfacts_cached(cik)
+    rows, provenance, separate, notes, blockers = insurance_history(payload, last_n)
     if blockers:
         raise DataUnavailable(' '.join(blockers))
+    latest = rows[-1]
     shares, shares_date, shares_source = latest_shares(payload)
     stale = not shares_date or int(shares_date[:4]) < int(rows[-1]['Fiscal year end'][:4])
     if stale:
