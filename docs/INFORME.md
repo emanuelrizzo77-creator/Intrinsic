@@ -318,6 +318,49 @@ Límites: los de la sección 7.5, más una ventana corta (dos años fiscales que
 la cohorte quedó por debajo del S&P 500, liderado por las megaempresas, en una mediana de 40% a tres años) y sin
 emparejar por tamaño ni sector, así que parte de la diferencia puede deberse a esas exposiciones.
 
+### 7.7 El motor de bancos y aseguradoras, fuera de muestra (noviembre de 2026)
+
+Diseño, criterios y datos congelados antes de cualquier descarga: `validation/results/bank_engine_design.json`
+(commit d8f759a); código `validation/bank_engine_test.py`; resultados `validation/results/bank_engine_validation.json`.
+Cada banco y aseguradora cotizado del panel en caché (299 empresas) se valoró en cada 10-K original de los años
+fiscales 2012–2020, con los hechos presentados hasta esa fecha; 968 orígenes de 144 empresas cumplieron las reglas de
+datos de la aplicación (al menos $100 millones de patrimonio común). El ROE realizado es la cifra informada por
+primera vez en el propio 10-K del año t+h. Los errores están en puntos de ROE, recortados en ±50.
+
+**Parte A — pronóstico de ROE (error absoluto medio, puntos de ROE)**
+
+| Horizonte | Motor (convergencia 0,75) | Último ROE | Media de 3 años | Mediana histórica | Motor − último ROE [95%] |
+|---|---|---|---|---|---|
+| 1 año | **4,30** | 4,40 | 4,43 | 4,36 | −0,10 [−0,53, +0,32] |
+| 3 años | **5,16** | 5,27 | 5,25 | 5,28 | −0,11 [−0,46, +0,24] |
+| 5 años | 5,76 | 5,84 | 5,90 | **5,75** | −0,08 [−0,50, +0,38] |
+
+Criterios: A1 y A2 (superar al último ROE a 3 y 5 años) **no se cumplen**, porque los intervalos incluyen el cero; A3
+(no ser peor que la mediana histórica a 5 años) y A4 (sesgo de −1,75 puntos, menor que 2) **se cumplen**: **2 de 4**.
+El motor nunca es claramente peor que ningún punto de comparación y tiene el menor error de 1 a 4 años, pero su
+ventaja es de una décima de punto. Por tipo: en **aseguradoras** la convergencia ayuda (error a 5 años 8,96 frente a
+9,96 del último ROE, intervalo de −1,94 a −0,06), aunque su sesgo llega a −3,1 puntos; en **bancos** el ROE es tan
+persistente que el último ROE es igual de bueno (error a 5 años 4,33 frente a 4,59). El sesgo negativo indica que el
+ROE realizado terminó por encima del pronóstico, coherente con la subida de tasas de 2022–2023.
+
+**Velocidad de convergencia.** Ajustada en 120 empresas de entrenamiento, la mejor es 0,85; en las 24 de prueba no
+supera a la supuesta de 0,75 (error a 3 años 4,40 frente a 4,35), así que se mantiene 0,75.
+
+**Parte B — valor / precio frente a rendimientos posteriores.** La prueba principal, la correlación de rangos entre
+valor/precio y el rendimiento a 3 años menos el SPY, es +0,07 (95% de −0,02 a +0,16): **no respaldada**. Es más clara
+a 1 año (+0,17, de +0,10 a +0,23) y para bancos a 5 años (+0,18, de +0,09 a +0,26), que el diseño trata como
+secundarias.
+
+**El nivel está mal.** El motor valoró el 90% de estos orígenes por encima de su precio, con una mediana de 2,5 veces
+el precio. La causa es el costo del patrimonio por defecto, con mediana de 4,7%: la beta apalancada de Damodaran
+(enero de 2026) para bancos regionales es 0,40 (bancos de centro monetario 0,76, aseguradoras 0,48–0,67), así que con
+una prima de 4–5% la beta suma solo unos 2 puntos a la tasa libre de riesgo. La señal de orden no cambia con un
+desplazamiento común, pero los valores en dólares de bancos y aseguradoras no deben leerse literalmente hasta revisar
+el costo del patrimonio (ver sección 10).
+
+Límites: sesgo de supervivencia (faltan bancos quebrados como los de 2023), betas de 2026 y solo 37 aseguradoras, así
+que sus resultados por separado tienen intervalos amplios.
+
 ## 8. Caso de estudio: Microsoft
 
 *Cifras calculadas el 14 de noviembre de 2026; la aplicación en vivo actualiza los datos de mercado, así que los
@@ -464,7 +507,8 @@ algún texto no tiene traducción. El **buscador SEC** abre cualquier empresa re
 **Próximos pasos:** una prueba de la alerta de sobrevaloración emparejada por tamaño y sector en un periodo posterior
 más largo, una prueba fuera de muestra del camino a la rentabilidad, repetir el backtest del veredicto sin
 sesgo de supervivencia (precios de empresas que dejaron de cotizar de una fuente histórica),
-un backtest del motor de bancos y aseguradoras, y betas ponderadas por segmento.
+un costo del patrimonio para bancos y aseguradoras que no dependa de la beta de 0,40 de los bancos regionales (probado
+con el procedimiento congelado de la sección 7.7), y betas ponderadas por segmento.
 
 ## 11. Reproducibilidad
 

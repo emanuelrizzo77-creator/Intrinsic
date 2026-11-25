@@ -296,6 +296,46 @@ Limits: those of section 7.5, plus a short window (two fiscal years sharing the 
 cohort trailed the mega-cap-led S&P 500 by a median 40% over three years) and no size or sector matching, so part
 of the difference can be size or sector exposure.
 
+### 7.7 The bank and insurer engine, out of sample (November 2026)
+
+Design, criteria and data frozen before any download: `validation/results/bank_engine_design.json` (commit d8f759a);
+code `validation/bank_engine_test.py`; results `validation/results/bank_engine_validation.json`. Every listed bank
+and insurer in the cached panel (299 companies) was valued at each original 10-K for fiscal 2012–2020, from the
+facts filed by that date; 968 origins of 144 companies passed the app's own data rules (at least $100M of common
+equity). Realised ROE is the figure first reported in year t+h's own 10-K. Errors are in ROE points, clipped at ±50.
+
+**Part A — ROE forecast (mean absolute error, ROE points)**
+
+| Horizon | Engine (fade 0.75) | Latest ROE | 3-year mean | Historical median | Engine − latest ROE [95%] |
+|---|---|---|---|---|---|
+| 1 year | **4.30** | 4.40 | 4.43 | 4.36 | −0.10 [−0.53, +0.32] |
+| 3 years | **5.16** | 5.27 | 5.25 | 5.28 | −0.11 [−0.46, +0.24] |
+| 5 years | 5.76 | 5.84 | 5.90 | **5.75** | −0.08 [−0.50, +0.38] |
+
+Criteria: A1 and A2 (beat the latest ROE at 3 and 5 years) **fail**, because the intervals include zero; A3 (not
+worse than the historical median at 5 years) and A4 (bias −1.75 points, under 2) **pass**: **2 of 4**. The engine is
+never clearly worse than any benchmark and has the lowest error at 1–4 years, but its edge is about a tenth of a
+point. By type: for **insurers** the fade helps (5-year error 8.96 vs 9.96 for the latest ROE, interval −1.94 to
+−0.06), but their bias reaches −3.1 points; for **banks** ROE is so persistent that the latest ROE is as good
+(5-year error 4.33 vs 4.59). The negative bias means realised ROE ended higher than forecast, consistent with the
+2022–2023 rise in interest rates.
+
+**Fade speed.** Fitted on 120 training companies the best fade is 0.85; on the 24 test companies it does not beat
+the assumed 0.75 (3-year error 4.40 vs 4.35), so 0.75 stays.
+
+**Part B — value / price vs later returns.** The primary test, the rank correlation of value/price with the
+3-year return minus SPY, is +0.07 (95% −0.02 to +0.16): **not supported**. It is clearer at 1 year (+0.17,
++0.10 to +0.23) and for banks at 5 years (+0.18, +0.09 to +0.26), which the design treats as secondary.
+
+**The level is wrong.** The engine valued 90% of these origins above their price, at a median 2.5× the price. The
+cause is the default cost of equity, a median 4.7%: the Damodaran January 2026 levered beta for regional banks is
+0.40 (money-center banks 0.76, insurers 0.48–0.67), so with a 4–5% equity premium the beta adds only about 2
+points to the risk-free rate. The ranking signal is unaffected by a common shift, but the dollar values for banks
+and insurers should not be read at face value until the cost of equity is revisited (see section 10).
+
+Limits: survivorship (failed banks such as those of 2023 are missing), 2026 betas, and only 37 insurers, so their
+separate results have wide intervals.
+
 ## 8. Case study: Microsoft
 
 *Figures computed on 14 November 2026; the live application updates market inputs, so values move slightly.*
@@ -431,7 +471,8 @@ lacks a translation. The **SEC company search** opens any registrant under a vis
 
 **Next steps:** a size- and sector-matched test of the overvaluation flag on a longer later period, an out-of-sample
 test of the path to profitability, a survivorship-free rerun of the verdict backtest
-(delisted prices from a point-in-time source), a backtest of the bank and insurer engine, and segment-weighted betas.
+(delisted prices from a point-in-time source), a cost of equity for banks and insurers that does not rest on the
+0.40 regional-bank beta (tested with the frozen procedure of section 7.7), and segment-weighted betas.
 
 ## 11. Reproducibility
 
