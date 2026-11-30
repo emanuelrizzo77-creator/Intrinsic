@@ -20,8 +20,15 @@ Here they are built from different evidence — book value and ROE for one, the 
 policy for the other — so the gap between them shows how far today's payout and growth are from what
 the ROE path implies. Use the pair as a range, not as two independent opinions.
 
-Every parameter is labelled with its source. The fade speed ψ is an economic assumption (no panel
-calibration for banks yet); scenarios move the starting and long-run ROE, not arbitrary ±%.
+Every parameter is labelled with its source. The fade speed ψ is an economic assumption, tested out of sample in
+validation/bank_engine_test.py (a fitted value did not beat it); scenarios move the starting and long-run ROE.
+
+After year 10 (since November 2026) excess returns STOP by default: the residual-income terminal value is zero and the
+DDM's stable payout is 1 − g / Ke, so growth beyond the horizon earns exactly the cost of equity. The old rule (ROE
+stays at its long-run level forever) is kept as persist=True. Together with a market beta of 1.0 in the dashboard,
+this rule passed a frozen test on fiscal 2021-2022 origins (validation/results/bank_ke_design.json and
+bank_ke_confirmation.json): it ranked later returns better than the old defaults, which valued 94% of banks and
+insurers above their price at a median 2.8x.
 """
 from __future__ import annotations
 
@@ -51,8 +58,8 @@ def _clip(x, lo, hi):
     return max(lo, min(hi, x))
 
 
-def derive_assumptions(history, ke, terminal_growth, scenario='base', overrides=None):
-    """Drivers for one scenario, each with value, source and note."""
+def derive_assumptions(history, ke, terminal_growth, scenario='base', overrides=None, persist=False):
+    """Drivers for one scenario, each with value, source and note. persist=True keeps excess returns after year 10."""
     if scenario not in SCENARIOS:
         raise ValueError(f'scenario must be one of {SCENARIOS}')
     overrides = overrides or {}
@@ -88,7 +95,9 @@ def derive_assumptions(history, ke, terminal_growth, scenario='base', overrides=
     if 'payout_start' in overrides:
         p0 = overrides['payout_start']
     sustainable = _clip(roe_now * (1 - min(p0, 1.0)), 0.0, 0.12)
-    stable_payout = 1 - g / roe_long if roe_long > 0 else None
+    # After year 10 new equity earns its cost (default) or, with persist, the long-run ROE.
+    stable_roe = roe_long if persist else ke
+    stable_payout = 1 - g / stable_roe if stable_roe > 0 else None
     e0 = mean(nis) if nis else latest['Net income to common']
     # Earnings base moves with the scenario's starting ROE, so the DDM and the excess-return model start alike.
     if _num(e0) and roe_base_now > 0:
@@ -107,7 +116,9 @@ def derive_assumptions(history, ke, terminal_growth, scenario='base', overrides=
                          'note': f'Median (dividends + buybacks) / net income to common, last {len(payouts)} years'},
         'sustainable_growth': {'value': sustainable, 'source': 'data',
                                'note': 'ROE today × (1 − payout today), clipped 0–12%'},
-        'stable_payout': {'value': stable_payout, 'source': 'assumption', 'note': '1 − g / long-run ROE'},
+        'stable_payout': {'value': stable_payout, 'source': 'assumption',
+                          'note': '1 − g / long-run ROE (excess returns persist)' if persist else
+                                  '1 − g / cost of equity: after year 10 growth earns only its cost (tested default)'},
         'normalized_earnings': {'value': e0, 'source': 'data',
                                 'note': f'Mean {latest.get("Earnings basis", "net income to common")}, last {len(nis)} '
                                         'years, scaled by starting ROE / 3-year mean ROE'},
@@ -122,7 +133,8 @@ def derive_assumptions(history, ke, terminal_growth, scenario='base', overrides=
         blockers.append('Long-run ROE must be above terminal growth (otherwise growth destroys value without limit).')
     if not _num(e0) or e0 <= 0:
         blockers.append('Normalized earnings are not positive.')
-    return {'drivers': drivers, 'blockers': blockers, 'year0': int(str(latest['Fiscal year end'])[:4])}
+    return {'drivers': drivers, 'blockers': blockers, 'year0': int(str(latest['Fiscal year end'])[:4]),
+            'persist': persist}
 
 
 def excess_return(a, ke, g):
@@ -141,8 +153,11 @@ def excess_return(a, ke, g):
         rows.append({'year': a['year0'] + t, 'roe': roe, 'book_begin': bv, 'net_income': ni,
                      'payout': ni - (bv_end - bv), 'book_growth': b, 'excess_return': ri, 'pv': pv})
         bv = bv_end
-    roe_t = roeL + (roe0 - roeL) * FADE ** (HORIZON + 1)
-    tv = (roe_t - ke) * bv / (ke - g)
+    if a.get('persist'):
+        roe_t = roeL + (roe0 - roeL) * FADE ** (HORIZON + 1)
+        tv = (roe_t - ke) * bv / (ke - g)
+    else:                    # excess returns stop after year 10: competition takes ROE to the cost of equity
+        roe_t, tv = ke, 0.0
     pv_tv = tv / (1 + ke) ** HORIZON
     return {'rows': rows, 'book_value': bv0, 'pv_excess': pv_sum, 'terminal_roe': roe_t, 'terminal_book': bv,
             'terminal_value': tv, 'pv_terminal': pv_tv, 'equity_value': bv0 + pv_sum + pv_tv}
@@ -170,12 +185,12 @@ def dividend_discount(a, ke, g):
             'equity_value': pv_sum + pv_tv}
 
 
-def run(history, ke, terminal_growth, shares, scenario='base', overrides=None, portfolio=0.0):
+def run(history, ke, terminal_growth, shares, scenario='base', overrides=None, portfolio=0.0, persist=False):
     """Both models for one scenario. Values are total common equity (USD) and per share.
 
     `portfolio` (insurers): an equity portfolio held at market value net of deferred tax, kept OUT of the history's
     book value and earnings; it earns its required return, so it adds its value to both models unchanged."""
-    a = derive_assumptions(history, ke, terminal_growth, scenario, overrides)
+    a = derive_assumptions(history, ke, terminal_growth, scenario, overrides, persist)
     out = {'scenario': scenario, 'assumptions': a, 'status': 'BLOCKED' if a['blockers'] else 'OK'}
     if a['blockers'] or not _num(shares) or shares <= 0:
         if not _num(shares) or shares <= 0:
@@ -197,5 +212,5 @@ def run(history, ke, terminal_growth, shares, scenario='base', overrides=None, p
     return out
 
 
-def run_all(history, ke, terminal_growth, shares, overrides=None, portfolio=0.0):
-    return {s: run(history, ke, terminal_growth, shares, s, overrides, portfolio) for s in SCENARIOS}
+def run_all(history, ke, terminal_growth, shares, overrides=None, portfolio=0.0, persist=False):
+    return {s: run(history, ke, terminal_growth, shares, s, overrides, portfolio, persist) for s in SCENARIOS}

@@ -37,15 +37,12 @@ YEARS = (1, 3, 5)
 def cell_value(rows, ke, shares, portfolio, terminal):
     """Midpoint value per share (excess-return and dividend-discount) for one cell; None when not valued."""
     from intrinsic import bank_model as bm
-    a = bm.derive_assumptions(rows, ke, G, 'base')
+    a = bm.derive_assumptions(rows, ke, G, 'base', persist=(terminal == 'persist'))
     if a['blockers'] or not shares:
         return None
-    if terminal == 'compete':
-        a['drivers']['stable_payout']['value'] = 1 - G / ke
     ri = bm.excess_return(a, ke, G)
     ddm = bm.dividend_discount(a, ke, G)
-    ri_value = ri['equity_value'] - (ri['pv_terminal'] if terminal == 'compete' else 0.0)
-    return ((ri_value + portfolio) / shares + (ddm['equity_value'] + portfolio) / shares) / 2
+    return ((ri['equity_value'] + portfolio) / shares + (ddm['equity_value'] + portfolio) / shares) / 2
 
 
 def build():

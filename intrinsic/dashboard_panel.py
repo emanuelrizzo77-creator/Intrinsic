@@ -102,17 +102,19 @@ GLOSSARY = {
     'Excess return vs CAPM': 'Implied return − required return, both costs of equity. Positive (above the line) = cheap '
                              'for its risk; negative = expensive. An ex-ante gap conditional on the forecast, not '
                              'Jensen\'s alpha, which is measured on realised returns.',
-    'Excess return model': 'Bank value = common book value + present value of future profits above the cost of equity '
-                           '((ROE − Ke) × book value).',
+    'Excess return model': 'Bank value = common book value + present value of profits above the cost of equity '
+                           '((ROE − Ke) × book value) over the next 10 years. After year 10 the model assumes '
+                           'competition removes the advantage (the tested default).',
     'Dividend discount model': 'Bank value = present value of dividends and buybacks to common shareholders, in two '
                                'stages: today\'s payout and growth, then a stable phase.',
     'Book value': 'Common equity on the balance sheet (total equity − preferred stock), per share.',
     'Justified P/B': 'Price-to-book ratio the excess-return model supports: equity value / book value. Above 1 only if '
-                     'long-run ROE exceeds the cost of equity.',
+                     'ROE exceeds the cost of equity during the 10 forecast years.',
     'Cost of equity': 'Return shareholders require (CAPM: risk-free rate + beta × equity risk premium). Banks are '
                       'discounted at this rate, not at WACC.',
     'ROE': 'Return on equity: net income to common / common equity at the start of the year.',
-    'Long-run ROE': 'ROE the bank is assumed to earn after the fade period; the gap to the cost of equity drives value.',
+    'Long-run ROE': 'ROE the bank moves toward over the 10 forecast years; its gap to the cost of equity drives value. '
+                    'After year 10 new equity earns only the cost of equity.',
     'Model gap': 'Dividend discount value vs excess-return value. Large gaps flag a payout or growth policy that does '
                  'not match the ROE path.',
 }

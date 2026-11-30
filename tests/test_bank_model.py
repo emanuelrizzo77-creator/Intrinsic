@@ -38,7 +38,7 @@ class BankModelTests(unittest.TestCase):
         for r in h:
             if r['Book value growth'] is not None:
                 r['Book value growth'] = g
-        out = bm.run(h, ke, g, shares=1e9, overrides={'roe_start': roe, 'roe_long': roe})
+        out = bm.run(h, ke, g, shares=1e9, overrides={'roe_start': roe, 'roe_long': roe}, persist=True)
         bv0 = h[-1]['Common equity']
         self.assertAlmostEqual(out['excess_return']['equity_value'] / bv0, (roe - g) / (ke - g), places=9)
 
@@ -52,8 +52,30 @@ class BankModelTests(unittest.TestCase):
         bv0 = h[-1]['Common equity']
         h[-1]['Net income to common'] = roe * bv0 / (1 + g)   # last 3 years: E0 · (1+g) = ROE · BV0 next year
         h[-2]['Net income to common'] = h[-3]['Net income to common'] = h[-1]['Net income to common']
-        out = bm.run(h, ke, g, shares=1e9, overrides={'roe_start': roe, 'roe_long': roe, 'payout_start': 1 - g / roe})
+        out = bm.run(h, ke, g, shares=1e9, overrides={'roe_start': roe, 'roe_long': roe, 'payout_start': 1 - g / roe},
+                     persist=True)
         self.assertAlmostEqual(out['ddm']['equity_value'] / out['excess_return']['equity_value'], 1.0, places=6)
+
+    def test_default_stops_excess_returns_after_year_10(self):
+        # Flat ROE, book growth g: value = BV0 + the 10 years of excess returns, nothing after (tested default).
+        h = _history()
+        ke, g, roe = 0.10, 0.03, 0.15
+        for r in h:
+            if r['Book value growth'] is not None:
+                r['Book value growth'] = g
+        out = bm.run(h, ke, g, shares=1e9, overrides={'roe_start': roe, 'roe_long': roe})
+        bv0 = h[-1]['Common equity']
+        expected = bv0 * (1 + sum((roe - ke) * (1 + g) ** (t - 1) / (1 + ke) ** t for t in range(1, 11)))
+        self.assertAlmostEqual(out['excess_return']['equity_value'], expected, places=3)
+        self.assertEqual(out['excess_return']['terminal_value'], 0.0)
+        self.assertAlmostEqual(out['assumptions']['drivers']['stable_payout']['value'], 1 - g / ke)
+
+    def test_stopping_excess_returns_lowers_value_when_roe_beats_ke(self):
+        h = _history()
+        stop = bm.run(h, 0.09, 0.025, 1e9)
+        keep = bm.run(h, 0.09, 0.025, 1e9, persist=True)
+        self.assertLess(stop['excess_return']['per_share'], keep['excess_return']['per_share'])
+        self.assertLess(stop['ddm']['per_share'], keep['ddm']['per_share'])
 
     def test_higher_cost_of_equity_lowers_value(self):
         h = _history()

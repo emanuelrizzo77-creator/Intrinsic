@@ -448,6 +448,17 @@ ES = {
     'Yahoo Finance is not responding, so the last price retrieved ({ts} UTC) is used. Values may be out of date.':
         'Yahoo Finance no responde, así que se usa el último precio obtenido ({ts} UTC). Los valores pueden estar '
         'desactualizados.',
+    'Market (1.0, tested default)': 'Mercado (1,0, valor por defecto probado)',
+    'Average risk of the stock market. In a test on 2021-2022 filings of 142 listed banks and insurers, this default '
+    '(with excess returns ending after year 10) ranked later returns better than the industry betas, which valued 94% '
+    'of them above their price.':
+        'Riesgo promedio del mercado accionario. En una prueba con los informes 2021-2022 de 142 bancos y aseguradoras '
+        'cotizados, este valor por defecto (con retornos en exceso que terminan después del año 10) ordenó mejor los '
+        'rendimientos posteriores que las betas de industria, que valoraban al 94% por encima de su precio.',
+    'The company is expected to earn <b>{s} above</b> its cost of equity over the next 10 years, so it is worth more '
+    'than its book value. After year 10 the model assumes competition removes that advantage.':
+        'Se espera que la empresa gane <b>{s} por encima</b> de su costo del patrimonio durante los próximos 10 años, así '
+        'que vale más que su valor contable. Después del año 10 el modelo supone que la competencia elimina esa ventaja.',
     # ---- overvaluation flag (November 2026)
     "Whether today's price looks stretched against the model, and what that has meant in past tests":
         'Si el precio de hoy luce exigente frente al modelo, y qué ha significado eso en pruebas pasadas',
@@ -1107,19 +1118,22 @@ ES = {
 
 GLOSSARY_ES = {
     'Excess return model': ('Modelo de retorno en exceso', 'Valor del banco = valor contable común + valor presente de '
-                            'las utilidades futuras por encima del costo del patrimonio ((ROE − Ke) × valor contable).'),
+                            'las utilidades por encima del costo del patrimonio ((ROE − Ke) × valor contable) durante '
+                            'los próximos 10 años. Después del año 10 el modelo supone que la competencia elimina la '
+                            'ventaja (el valor por defecto probado).'),
     'Dividend discount model': ('Modelo de descuento de dividendos', 'Valor del banco = valor presente de dividendos y '
                                 'recompras a los accionistas comunes, en dos etapas: pago y crecimiento actuales, luego '
                                 'una fase estable.'),
     'Book value': ('Valor contable', 'Patrimonio común en el balance (patrimonio total − acciones preferentes), por acción.'),
     'Justified P/B': ('P/VC justificado', 'Relación precio/valor contable que respalda el modelo de retorno en exceso: '
-                      'valor del patrimonio / valor contable. Mayor que 1 solo si el ROE de largo plazo supera el costo '
-                      'del patrimonio.'),
+                      'valor del patrimonio / valor contable. Mayor que 1 solo si el ROE supera el costo del '
+                      'patrimonio durante los 10 años de proyección.'),
     'Cost of equity': ('Costo del patrimonio', 'Rendimiento que exigen los accionistas (CAPM: tasa libre de riesgo + beta × '
                        'prima de riesgo). Los bancos se descuentan a esta tasa, no al WACC.'),
     'ROE': ('ROE', 'Rendimiento sobre el patrimonio: utilidad neta para comunes / patrimonio común al inicio del año.'),
-    'Long-run ROE': ('ROE de largo plazo', 'ROE que se supone gana el banco después del periodo de convergencia; la '
-                     'diferencia con el costo del patrimonio genera el valor.'),
+    'Long-run ROE': ('ROE de largo plazo', 'ROE hacia el que se mueve el banco durante los 10 años de proyección; '
+                     'su diferencia con el costo del patrimonio genera el valor. Después del año 10 el patrimonio '
+                     'nuevo gana solo su costo.'),
     'Model gap': ('Brecha entre modelos', 'Valor por descuento de dividendos vs valor por retorno en exceso. Una brecha '
                   'grande indica una política de pagos o crecimiento que no coincide con la trayectoria del ROE.'),
     'Security Market Line': ('Línea del mercado de valores', 'Recta del CAPM: rendimiento requerido = tasa libre de '

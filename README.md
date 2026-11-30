@@ -171,10 +171,11 @@ not investment advice.
 ## Limitations
 
 - FCFF covers non-financial companies; banks and insurers use the equity engine (excess return + dividend discount).
-  Its out-of-sample test (report, section 7.7) passed 2 of 4 criteria: the ROE path is never worse than simple
-  benchmarks but barely better, and the default cost of equity (Damodaran regional-bank beta 0.40, a median 4.7%)
-  values 90% of banks and insurers above their price, so their dollar values are too high. REITs and holding
-  companies are not valued.
+  Its ROE forecast passed 2 of 4 out-of-sample criteria (report, section 7.7): never worse than simple benchmarks,
+  barely better. Its old defaults (Damodaran regional-bank beta 0.40, excess returns forever) valued 94% of banks
+  and insurers above their price; the new defaults (beta 1.0, excess returns end after year 10) passed a frozen test
+  on 2021–2022 filings (section 7.8) but rank 1-year returns worse, and insurers alone are inconclusive. REITs and
+  holding companies are not valued.
 - One SIC code per company, so multi-segment businesses (a retailer with a cloud division) get a single
   industry beta — the dashboard lets you choose another industry.
 - The long-run margin anchor is the largest assumption for companies whose economics changed recently; the

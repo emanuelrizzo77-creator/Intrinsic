@@ -92,8 +92,8 @@ continuación.
 
 **Bancos y aseguradoras: motor de patrimonio.** Para un banco, los depósitos son materia prima; para una
 aseguradora, las reservas de los asegurados; ninguno es financiamiento, así que el flujo de caja libre de la firma y
-el WACC no aplican. Ambos se valoran sobre el patrimonio al costo del patrimonio de CAPM (beta apalancada de la
-industria de Damodaran, usada directamente) con dos modelos lado a lado: un modelo de rendimiento en exceso
+el WACC no aplican. Ambos se valoran sobre el patrimonio al costo del patrimonio de CAPM (beta de mercado 1,0 por
+defecto; la beta apalancada de industria de Damodaran y la beta de regresión son opciones) con dos modelos lado a lado: un modelo de rendimiento en exceso
 (ingreso residual), valor en libros más el valor presente del ROE por encima del costo del patrimonio, con el ROE
 convergiendo desde su media de 3 años hasta su mediana de largo plazo; y un modelo de descuento de dividendos de dos
 etapas sobre dividendos más recompras. El valor es el punto medio, y se muestra la brecha entre ambos. Las
@@ -108,8 +108,9 @@ realizada, porque se espera que una cartera a valor de mercado rinda justo su re
 Hathaway la cartera separada vale $253 mil millones y los modelos valoran el resto: la suscripción, el ingreso por
 invertir el float, el ferrocarril, las eléctricas y las demás empresas operativas; el ROE operativo fue de 3% a 17%
 en 2019–2025, frente a un ROE reportado de −5% a +23%. Las dos clases de acciones de Berkshire se cuentan en
-unidades de clase B como capitalización ÷ precio, porque la portada del 10-K ya no trae un total. Ninguno de los dos
-motores tiene backtest; la velocidad de convergencia y las reglas de los escenarios son supuestos económicos.
+unidades de clase B como capitalización ÷ precio, porque la portada del 10-K ya no trae un total. Después del año 10 los
+retornos en exceso terminan: el crecimiento posterior gana exactamente el costo del patrimonio. El motor se prueba
+fuera de muestra en la sección 7.7, y sus reglas de costo del patrimonio y valor terminal en la sección 7.8.
 
 **Emisores extranjeros (noviembre 2026).** Las empresas que presentan el Form 20-F o 40-F se adaptan al
 cargar los datos para que el motor las lea como si presentaran el 10-K: el informe anual se reetiqueta; los
@@ -355,11 +356,42 @@ secundarias.
 el precio. La causa es el costo del patrimonio por defecto, con mediana de 4,7%: la beta apalancada de Damodaran
 (enero de 2026) para bancos regionales es 0,40 (bancos de centro monetario 0,76, aseguradoras 0,48–0,67), así que con
 una prima de 4–5% la beta suma solo unos 2 puntos a la tasa libre de riesgo. La señal de orden no cambia con un
-desplazamiento común, pero los valores en dólares de bancos y aseguradoras no deben leerse literalmente hasta revisar
-el costo del patrimonio (ver sección 10).
+desplazamiento común, pero los valores en dólares de bancos y aseguradoras no deben leerse literalmente con esos valores
+por defecto; la sección 7.8 los reemplaza.
 
 Límites: sesgo de supervivencia (faltan bancos quebrados como los de 2023), betas de 2026 y solo 37 aseguradoras, así
 que sus resultados por separado tienen intervalos amplios.
+
+### 7.8 Corrección del costo del patrimonio de bancos y aseguradoras (noviembre de 2026)
+
+La sección 7.7 dejó los valores en dólares del motor demasiado altos. Un diagnóstico de desarrollo con los orígenes
+2012–2020 (`validation/bank_ke_diagnostic.py`) separó dos causas: el costo del patrimonio bajo, y valores terminales
+(ingreso residual y dividendos) que dejan los retornos en exceso para siempre (una brecha mediana de 5,6 puntos entre
+el ROE de largo plazo y el costo del patrimonio, capitalizada a Ke − g = 2,15%). Como esos orígenes ya se habían
+examinado, se congelaron tres candidatos y una regla de decisión (`validation/results/bank_ke_design.json`, commit
+eb4cade) y se probaron solo con orígenes de los años fiscales 2021–2022 (`validation/bank_ke_confirmation.py`):
+
+| Orígenes 2021–2022 (277, 142 empresas) | Valor / precio mediano | Sobre el precio | Corr. de rangos con rendimiento a 3 años vs SPY [95%] | Menos la app anterior [95%] |
+|---|---|---|---|---|
+| App anterior: beta de industria, retornos en exceso para siempre | 2,79 | 94% | +0,15 [+0,01, +0,28] | — |
+| **C1: beta 1,0, los retornos en exceso terminan después del año 10** | **1,04** | **54%** | **+0,25 [+0,08, +0,39]** | **+0,09 [+0,01, +0,18]** |
+| C2: beta 1,0, retornos en exceso para siempre | 1,18 | 61% | +0,24 [+0,07, +0,39] | +0,09 [+0,03, +0,14] |
+| C3: beta de regresión histórica, terminan después del año 10 | 1,11 | 60% | +0,20 [+0,04, +0,35] | +0,04 [−0,06, +0,15] |
+| Valor contable / precio (sin modelo) | — | — | +0,15 [−0,00, +0,31] | — |
+
+Regla: se adopta el primer candidato cuyo orden no sea peor que el de la app anterior en más de 0,05 (extremo
+inferior del intervalo) y con 25–75% de valores sobre el precio. **C1 la cumplió y ahora es el valor por defecto**: el
+costo del patrimonio de bancos y aseguradoras usa beta 1,0 (las betas de industria y de regresión siguen como
+opciones), y en todos los escenarios los retornos en exceso terminan después del año 10 (valor terminal de ingreso
+residual 0; pago estable del modelo de dividendos 1 − g / Ke). La regla anterior sigue disponible en el código
+(`persist=True`) para que las pruebas previas se reproduzcan exactamente.
+
+Qué cambia: los valores quedan alrededor del precio en vez de 2,8 veces, y ordenan mejor los rendimientos a 3 años.
+Dos advertencias. A 1 año la app anterior ordenaba mejor (+0,44 frente a +0,32), algo que el diseño trató como
+secundario. Las aseguradoras solas (32 empresas) no son concluyentes. En los bancos más grandes, que ya usaban la
+beta más alta de centro monetario (0,76), los valores bajan: con los datos de hoy JPMorgan pasa de 1,00 a 0,69 veces
+su precio, Bank of America de 1,03 a 0,84 y Berkshire Hathaway de 1,44 a 0,94.
+
 
 ## 8. Caso de estudio: Microsoft
 
@@ -485,7 +517,7 @@ algún texto no tiene traducción. El **buscador SEC** abre cualquier empresa re
 ## 10. Limitaciones y trabajo futuro
 
 - **Alcance.** Empresas no financieras que presentan el Form 10-K bajo US GAAP. Los bancos y las aseguradoras usan
-  el motor de patrimonio, que no tiene backtest; en las aseguradoras de vida, las ganancias realizadas se mantienen
+  el motor de patrimonio, probado en las secciones 7.7–7.8; en las aseguradoras de vida, las ganancias realizadas se mantienen
   en la utilidad y la contabilidad de contratos de larga duración (LDTI) no se modela. Las empresas con moneda
   hiperinflacionaria y las empresas en etapa de desarrollo se rechazan por ahora. Las empresas con pérdidas se valoran con un camino supuesto a la rentabilidad, que no
   está validado fuera de muestra.
@@ -507,8 +539,8 @@ algún texto no tiene traducción. El **buscador SEC** abre cualquier empresa re
 **Próximos pasos:** una prueba de la alerta de sobrevaloración emparejada por tamaño y sector en un periodo posterior
 más largo, una prueba fuera de muestra del camino a la rentabilidad, repetir el backtest del veredicto sin
 sesgo de supervivencia (precios de empresas que dejaron de cotizar de una fuente histórica),
-un costo del patrimonio para bancos y aseguradoras que no dependa de la beta de 0,40 de los bancos regionales (probado
-con el procedimiento congelado de la sección 7.7), y betas ponderadas por segmento.
+una prueba posterior más larga de los valores por defecto de bancos y aseguradoras de la sección 7.8 (ordenan peor
+los rendimientos a 1 año que los anteriores), y betas ponderadas por segmento.
 
 ## 11. Reproducibilidad
 

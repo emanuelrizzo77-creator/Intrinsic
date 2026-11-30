@@ -89,7 +89,8 @@ model is needed. Banks and insurers go to the equity engine below.
 
 **Banks and insurers: equity engine.** For a bank, deposits are raw material; for an insurer, policyholder reserves
 are; neither is financing, so free cash flow to the firm and WACC do not apply. Both are valued on equity at the
-CAPM cost of equity (Damodaran levered industry beta, used directly) with two models side by side: an excess-return
+CAPM cost of equity (market beta 1.0 by default; the Damodaran levered industry beta and the stock's regression beta
+are options) with two models side by side: an excess-return
 (residual income) model, book value plus the present value of ROE above the cost of equity, with ROE fading from
 its 3-year mean to its long-run median; and a two-stage dividend discount model on dividends plus buybacks. The
 midpoint is the value; the gap between them is shown. Insurers (November 2026) need three adjustments to their
@@ -102,8 +103,9 @@ unrealised gain, since a marked-to-market portfolio is expected to earn just its
 Hathaway the separated portfolio is $253 B and the models value the rest: underwriting, investment income on float,
 the railroad, utilities and the other operating companies; operating ROE was 3–17% in 2019–2025 against a
 reported −5% to +23%. Berkshire's two share classes are counted in class B units from market capitalisation ÷ price,
-since the 10-K cover page no longer gives a total. Neither engine is backtested; fade speed and scenario rules are
-economic assumptions.
+since the 10-K cover page no longer gives a total. After year 10 excess returns stop: growth beyond the horizon
+earns exactly the cost of equity. The engine is tested out of sample in section 7.7 and its cost-of-equity and
+terminal rules in section 7.8.
 
 **Foreign private issuers (November 2026).** Companies filing Form 20-F or 40-F are adapted at load time so
 the engine reads them like a 10-K filer: the annual report is relabelled; IFRS concepts are mapped to their US GAAP
@@ -331,10 +333,40 @@ the assumed 0.75 (3-year error 4.40 vs 4.35), so 0.75 stays.
 cause is the default cost of equity, a median 4.7%: the Damodaran January 2026 levered beta for regional banks is
 0.40 (money-center banks 0.76, insurers 0.48–0.67), so with a 4–5% equity premium the beta adds only about 2
 points to the risk-free rate. The ranking signal is unaffected by a common shift, but the dollar values for banks
-and insurers should not be read at face value until the cost of equity is revisited (see section 10).
+and insurers should not be read at face value at these defaults; section 7.8 replaces them.
 
 Limits: survivorship (failed banks such as those of 2023 are missing), 2026 betas, and only 37 insurers, so their
 separate results have wide intervals.
+
+### 7.8 Fixing the cost of equity for banks and insurers (November 2026)
+
+Section 7.7 left the engine's dollar values too high. A development diagnostic on the 2012–2020 origins
+(`validation/bank_ke_diagnostic.py`) separated two causes: the low cost of equity, and residual-income and dividend
+terminal values that let excess returns persist forever (a median 5.6-point gap between long-run ROE and the cost
+of equity, capitalised at Ke − g = 2.15%). Because those origins had been examined, three candidates and a decision
+rule were then frozen (`validation/results/bank_ke_design.json`, commit eb4cade) and tested only on fiscal 2021–2022
+origins (`validation/bank_ke_confirmation.py`):
+
+| Fiscal 2021–2022 origins (277, 142 companies) | Median value / price | Above price | Rank corr. with 3-year return vs SPY [95%] | Minus the old app [95%] |
+|---|---|---|---|---|
+| Old app: industry beta, excess returns forever | 2.79 | 94% | +0.15 [+0.01, +0.28] | — |
+| **C1: beta 1.0, excess returns stop after year 10** | **1.04** | **54%** | **+0.25 [+0.08, +0.39]** | **+0.09 [+0.01, +0.18]** |
+| C2: beta 1.0, excess returns forever | 1.18 | 61% | +0.24 [+0.07, +0.39] | +0.09 [+0.03, +0.14] |
+| C3: point-in-time regression beta, stop after year 10 | 1.11 | 60% | +0.20 [+0.04, +0.35] | +0.04 [−0.06, +0.15] |
+| Book / price (no model) | — | — | +0.15 [−0.00, +0.31] | — |
+
+Rule: the first candidate whose ranking is not worse than the old app by more than 0.05 (lower end of the
+interval) and with 25–75% of values above price ships. **C1 passed and is now the default**: the dashboard's bank
+and insurer cost of equity uses beta 1.0 (industry and regression betas remain options), and in every scenario
+excess returns stop after year 10 (residual-income terminal value 0, dividend-model stable payout 1 − g / Ke). The
+old rule stays available in code (`persist=True`) so the earlier tests reproduce exactly.
+
+What it changes: values now sit around the price instead of at 2.8× it, and they rank later 3-year returns better.
+Two cautions. At 1 year the old app ranked better (+0.44 against +0.32), which the design treated as secondary.
+Insurers alone (32 companies) are inconclusive. For the largest banks, which already used the higher money-center
+beta (0.76), values fall: at today's inputs JPMorgan goes from 1.00× to 0.69× its price, Bank of America from 1.03×
+to 0.84×, Berkshire Hathaway from 1.44× to 0.94×.
+
 
 ## 8. Case study: Microsoft
 
@@ -454,7 +486,7 @@ lacks a translation. The **SEC company search** opens any registrant under a vis
 ## 10. Limitations and future work
 
 - **Scope.** Non-financial companies filing Form 10-K under US GAAP. Banks and insurers use the equity engine,
-  which is not backtested; for life insurers, realised gains are kept in earnings and long-duration accounting (LDTI)
+  tested in sections 7.7–7.8; for life insurers, realised gains are kept in earnings and long-duration accounting (LDTI)
   is not modelled. Hyperinflationary-currency filers and development-stage companies are refused today. Loss-making
   companies are valued on an assumed path to profitability, which is not validated out of sample.
 - **What is not validated.** CapEx, D&A and working-capital paths are consistent by construction but were not
@@ -471,8 +503,8 @@ lacks a translation. The **SEC company search** opens any registrant under a vis
 
 **Next steps:** a size- and sector-matched test of the overvaluation flag on a longer later period, an out-of-sample
 test of the path to profitability, a survivorship-free rerun of the verdict backtest
-(delisted prices from a point-in-time source), a cost of equity for banks and insurers that does not rest on the
-0.40 regional-bank beta (tested with the frozen procedure of section 7.7), and segment-weighted betas.
+(delisted prices from a point-in-time source), a longer later test of the bank and insurer defaults of section 7.8
+(they rank 1-year returns worse than the old ones), and segment-weighted betas.
 
 ## 11. Reproducibility
 

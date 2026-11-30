@@ -185,7 +185,7 @@ def company_rows(cik, ticker, kind, sic, payload, prices, tnx, spy, erp_table, b
             if shares and sdate and int(sdate[:4]) >= e.year and rf is not None and erp is not None and beta:
                 ke = rf + beta * erp
                 portfolio = (rows[-1].get('Equity portfolio (after tax)') or 0.0) if kind == 'insurer' else 0.0
-                res = bm.run(rows, ke, G, shares, 'base', None, portfolio)
+                res = bm.run(rows, ke, G, shares, 'base', None, portfolio, persist=True)   # engine as frozen
                 row.update(price_date=pdate.isoformat(), price=price, shares=shares, rf=rf, erp=erp, beta=beta, ke=ke)
                 if res['status'] == 'OK':
                     row.update(value_ri=res['excess_return']['per_share'], value_ddm=res['ddm']['per_share'],

@@ -89,19 +89,27 @@ def _sidebar(ticker, data, market, rf_loader, erp_default, terminal_default):
     ind_name, ind_beta, n_firms = _industry_beta(latest.get('Total assets'), data)
     raw = market.get('beta') if market else None
     blume = 0.67 * raw + 0.33 if is_number(raw) else None
-    options = ['industry'] + (['regression'] if blume is not None else [])
+    # Default: the market beta of 1.0. Damodaran's levered industry betas (regional banks 0.40) gave a median cost of
+    # equity of 4.7% and valued 94% of banks and insurers above their price; beta 1.0 with excess returns ending after
+    # year 10 passed a frozen out-of-sample test (validation/results/bank_ke_confirmation.json).
+    options = ['market', 'industry'] + (['regression'] if blume is not None else [])
     # Keyed by language: Streamlit keeps a selectbox's choice by its displayed label, so a translated label would
     # silently switch the basis on every second language change.
     basis = box.selectbox(t('Beta basis'), options, key=f'bank_beta_basis_{ticker}_{lang()}',
-                          format_func=lambda o: (t('Industry: {name} (levered)', name=ind_name) if o == 'industry'
+                          format_func=lambda o: (t('Market (1.0, tested default)') if o == 'market' else
+                                                 t('Industry: {name} (levered)', name=ind_name) if o == 'industry'
                                                  else t('Stock regression (Blume-adjusted)')))
-    default_beta = ind_beta if basis == 'industry' and is_number(ind_beta) else (blume or 1.0)
+    default_beta = (1.0 if basis == 'market' else ind_beta if basis == 'industry' and is_number(ind_beta)
+                    else (blume or 1.0))
     beta_help = ((t('Damodaran levered beta for {name} ({n} US firms, Jan 2026). For insurers the levered beta is used '
                     'directly: policyholder reserves are operating liabilities, so un/re-levering with debt is not '
                     'meaningful.', name=ind_name, n=n_firms) if _insurer(data) else
                   t('Damodaran levered beta for {name} ({n} US firms, Jan 2026). For banks the levered beta is used '
                     'directly: deposits are operating liabilities, so un/re-levering with debt is not meaningful.',
                     name=ind_name, n=n_firms)) if basis == 'industry'
+                 else t('Average risk of the stock market. In a test on 2021-2022 filings of 142 listed banks and '
+                        'insurers, this default (with excess returns ending after year 10) ranked later returns better '
+                        'than the industry betas, which valued 94% of them above their price.') if basis == 'market'
                  else t('Yahoo regression beta {raw:.2f} with the Blume adjustment (0.67 × raw + 0.33).', raw=raw))
     beta = box.number_input(t('Beta'), min_value=0.1, max_value=3.0, value=float(round(default_beta, 2)), step=0.05,
                             key=f'bank_beta_{ticker}_{basis}', help=beta_help)
@@ -231,8 +239,9 @@ def _overview(res, scen, price, data, ke, g):
           + '</div>')
     d = r['assumptions']['drivers']
     spread = d['roe_long']['value'] - ke
-    verdict = (t('The company is expected to keep earning <b>{s} above</b> its cost of equity in the long run, so it is '
-                 'worth more than its book value.', s=ui.pct(spread)) if spread > 0.0005 else
+    verdict = (t('The company is expected to earn <b>{s} above</b> its cost of equity over the next 10 years, so it is '
+                 'worth more than its book value. After year 10 the model assumes competition removes that advantage.',
+                 s=ui.pct(spread)) if spread > 0.0005 else
                t('In the long run the company earns only its cost of equity, so growth adds no value and the price '
                  'converges to book value.'))
     if _insurer(data):
