@@ -1,0 +1,31 @@
+{
+ "frozen_on": "2026-11-29",
+ "status": "frozen before any fiscal 2021-2022 bank or insurer origin was valued; do not edit after the run",
+ "why": "validation/results/bank_engine_validation.json: with the app's cost of equity (Damodaran 2026 regional-bank beta 0.40, median Ke 4.7%) and excess returns that persist forever, the engine valued 90% of 2012-2020 origins above price (median 2.5x). The development diagnostic validation/results/bank_ke_diagnostic.json suggested both causes matter. Those origins have been examined, so the choice is made here, on later origins only.",
+ "candidates_in_priority_order": {
+  "C1_beta1_compete": "cost of equity = rf + 1.0 x ERP; excess returns stop after year 10 (residual-income terminal value 0; dividend-model stable payout 1 - g / Ke)",
+  "C2_beta1_persist": "cost of equity = rf + 1.0 x ERP; terminal unchanged (excess returns persist)",
+  "C3_regression_compete": "cost of equity = rf + beta x ERP with beta = Blume-adjusted (0.67 b + 0.33) regression of the stock's monthly total returns on SPY over the 60 months before the price date (at least 36 months, else the origin is skipped for C3); excess returns stop after year 10"
+ },
+ "reference": {"app": "current app: industry beta, excess returns persist", "book_to_price": "common (operating) book per share / price, a no-model baseline"},
+ "sample": {
+  "companies": "the 299 listed banks and insurers of validation/bank_engine_test.py (same universe, same eligibility: app data rules, common equity >= $100M, current cover-page share count)",
+  "origins": "original 10-Ks for fiscal years ending 2021-01-01 to 2022-12-31, valued with SEC facts filed by the filing date, price two trading days after filing, that day's 10-year Treasury and the ERP published that year",
+  "outcome": "total return minus SPY over 3 years (primary) and 1 year (secondary)"
+ },
+ "base_scenario_only": true,
+ "decision_rule": {
+  "for_each_candidate_in_order": [
+   "R1 ranking not worse than the app: lower end of the 95% company-bootstrap interval of (Spearman(candidate value/price, 3y excess) - Spearman(app value/price, 3y excess)) > -0.05",
+   "R2 level sane: share of valuations above price between 25% and 75% (a guard against the app's 90%, not a target)"
+  ],
+  "ship": "the first candidate passing R1 and R2 becomes the app default for banks and insurers (all three scenarios use the same cost-of-equity rule; the terminal rule applies to all scenarios). The industry and regression betas stay available as user options.",
+  "if_none_passes": "keep the app's values and add a visible warning on bank and insurer pages that dollar values are overstated"
+ },
+ "reported_not_decisive": ["Spearman at 1 year", "each candidate vs book_to_price", "banks and insurers separately", "median value/price"],
+ "known_limits": [
+  "two fiscal years only, sharing the 2023 regional-bank stress; survivorship (failed banks such as SVB, Signature and First Republic have no prices)",
+  "Damodaran 2026 industry betas in the app reference (look-ahead), point-in-time regression betas for C3",
+  "the 2012-2020 diagnostic suggested C1; the confirmation can still reject it"
+ ]
+}
