@@ -631,6 +631,11 @@ ES = {
         'accionistas no pueden perder más que sus acciones, así que un precio negativo no tiene sentido: el modelo no '
         'puede valorar esta empresa en este escenario. El precio de mercado refleja posibilidades que esta proyección '
         'no recoge, como una recuperación, una refinanciación o la venta de activos.',
+    'Not valued: outdated filings': 'No valorada: informes desactualizados',
+    'The latest SEC annual report is for the fiscal year ending {end}, {years:.1f} years ago: the filings no '
+    'longer describe the company today, so it is not valued.':
+        'El último informe anual en la SEC corresponde al año fiscal que termina el {end}, hace {years:.1f} años: '
+        'esos informes ya no describen la empresa actual, así que no se valora.',
     'Probability of failure': 'Probabilidad de quiebra',
     'Probability of failure (%)': 'Probabilidad de quiebra (%)',
     'Probability-weighted equity value': 'Valor del patrimonio ponderado por probabilidad',

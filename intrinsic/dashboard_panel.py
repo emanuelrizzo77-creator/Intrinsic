@@ -8,6 +8,7 @@ Visual building blocks live in intrinsic/ui.
 from __future__ import annotations
 
 import json
+from datetime import date
 from statistics import median
 import math
 import os
@@ -1146,20 +1147,16 @@ def render_model_27(ticker, wacc, terminal_growth, market_price=None, market_sha
                    reason=data['decision'].get('reason')))
         return
     br = data['bridge']
-    if data.get('foreign') and br['shares'] and market_shares:
-        # Foreign filers trade as ADSs: value per traded share = value per ordinary share x ordinary shares per ADS.
-        from intrinsic.foreign_filers import ads_ratio
-        n = ads_ratio(br['shares'], market_shares)
-        if n is None:
-            br['shares'] = float(market_shares)
-            br['shares_source'] = ('market data: SEC ordinary shares and traded shares do not reconcile to a whole '
-                                   'ADS ratio — per-share values use the market count; verify')
-        elif n != 1:
-            br['shares'] = br['shares'] / n
-            br['shares_source'] += f'; per traded ADS (1 ADS = {n:g} ordinary shares, from SEC vs market counts)'
-    if not br['shares'] and market_shares:
-        br['shares'] = float(market_shares)
-        br['shares_source'] = 'market data (SEC reports shares by class only) — verify share class'
+    from intrinsic.share_count import stale_blocker
+    stale = stale_blocker(br.get('balance_date'))
+    if stale:
+        ui.state_card(t('Not valued: outdated filings'), escape(t(
+            'The latest SEC annual report is for the fiscal year ending {end}, {years:.1f} years ago: the filings no '
+            'longer describe the company today, so it is not valued.', end=str(br['balance_date'])[:10],
+            years=(date.today() - date.fromisoformat(str(br['balance_date'])[:10])).days / 365.25)))
+        return
+    from intrinsic.share_count import apply_market
+    apply_market(br, market_shares, data.get('foreign'))
     if br['net_debt'] is None or not br['shares']:
         st.error(t('Valuation blocked: the debt, cash or share count could not be verified from SEC filings.'))
         return

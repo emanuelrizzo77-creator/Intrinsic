@@ -76,15 +76,24 @@ def fcff_value(ticker, row, rf, erp):
     res = calculate_wacc(risk_free_rate=rf, beta=w['beta_default'], equity_risk_premium=erp, cost_of_debt=kd,
                          tax_rate=marginal_tax_rate()[0], market_equity=w['market_equity'],
                          total_debt=w['total_debt'])
+    from intrinsic.share_count import apply_market, stale_blocker
     data = load_inputs(ticker)
     br = data['bridge']
-    shares = br['shares'] or w.get('shares')
+    stale = stale_blocker(br.get('balance_date'))
+    if stale:
+        row['valuation_error'] = stale
+        return None
+    sec_shares = br['shares']
+    apply_market(br, w.get('shares'), data.get('foreign'))      # exactly what the dashboard does
+    shares = br['shares']
+    row.update(shares_source=br.get('shares_source'), sec_to_market_shares=(round(sec_shares / w['shares'], 3)
+                                                                            if sec_shares and w.get('shares') else None))
     out = dm.run(data['history'], wacc=res['wacc'], terminal_growth=G, net_debt=br['net_debt'], shares=shares,
                  scenario='base', rd_life=data['rd_life'], rd_life_note=data['rd_note'],
                  industry_margin=data.get('industry_margin'))
     row.update(wacc=round(res['wacc'], 4), beta=round(w['beta_default'], 3), beta_source=w.get('beta_default_source'),
                industry=(w.get('beta_bottom_up') or {}).get('industry'), market_price=w.get('market_price'),
-               market_cap_b=round(w['market_equity'] / 1e9, 3), shares_from_market=not br['shares'])
+               market_cap_b=round(w['market_equity'] / 1e9, 3), shares_from_market=not sec_shares)
     if 'valuation' not in out:
         row['valuation_error'] = out.get('valuation_error') or 'no valuation at company WACC'
         return None
@@ -223,7 +232,7 @@ def main():
         json.dump({'summary': summary, 'rows': rows}, fh, indent=1, default=str)
     keys = ['ticker', 'company', 'sic', 'engine', 'bucket', 'reason', 'result', 'status', 'value', 'market_price',
             'value_to_price', 'wacc', 'ke', 'beta', 'beta_source', 'industry', 'market_cap_b', 'years_of_history',
-            'growth_y1', 'margin_start', 'margin_target', 'shares_from_market', 'degradations', 'blockers', 'detail']
+            'growth_y1', 'margin_start', 'margin_target', 'shares_from_market', 'shares_source', 'sec_to_market_shares', 'degradations', 'blockers', 'detail']
     with open(os.path.join(RESULTS, 'universe_survey.csv'), 'w', newline='') as fh:
         wr = csv.DictWriter(fh, fieldnames=keys, extrasaction='ignore')
         wr.writeheader()
