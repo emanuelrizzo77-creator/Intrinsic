@@ -621,6 +621,16 @@ ES = {
         'En este escenario la proyección nunca llega a una utilidad operativa positiva, así que no hay valor terminal '
         'de empresa en marcha que descontar: la empresa valdría solo su caja neta. Prueba otro escenario, o ajusta el '
         'margen de largo plazo o los años para alcanzarlo en Supuestos de proyección.',
+    'equity value is not positive (the business does not cover its net debt)':
+        'el valor del patrimonio no es positivo (el negocio no cubre su deuda neta)',
+    'On these forecasts the operating business is worth {ev}, which does not cover net debt of {nd}. '
+    'Shareholders cannot lose more than their shares, so a negative price has no meaning: the model cannot '
+    'value this company in this scenario. The market price reflects possibilities this forecast does not '
+    'capture, such as a recovery, refinancing or asset sales.':
+        'Con estas proyecciones el negocio operativo vale {ev}, lo que no cubre una deuda neta de {nd}. Los '
+        'accionistas no pueden perder más que sus acciones, así que un precio negativo no tiene sentido: el modelo no '
+        'puede valorar esta empresa en este escenario. El precio de mercado refleja posibilidades que esta proyección '
+        'no recoge, como una recuperación, una refinanciación o la venta de activos.',
     'Probability of failure': 'Probabilidad de quiebra',
     'Probability of failure (%)': 'Probabilidad de quiebra (%)',
     'Probability-weighted equity value': 'Valor del patrimonio ponderado por probabilidad',

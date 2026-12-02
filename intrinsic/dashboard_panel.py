@@ -279,7 +279,21 @@ def _company_strip(slot, ctx, data, market_price, market_shares, status):
 # Sections
 # ------------------------------------------------------------------
 
+def _nonpositive_text(res, short=False):
+    v = res['nonpositive_equity']
+    if short:
+        return t('equity value is not positive (the business does not cover its net debt)')
+    nd = v['enterprise_value'] - v.get('going_concern_equity', v['equity_value'])
+    return t('On these forecasts the operating business is worth {ev}, which does not cover net debt of {nd}. '
+             'Shareholders cannot lose more than their shares, so a negative price has no meaning: the model cannot '
+             'value this company in this scenario. The market price reflects possibilities this forecast does not '
+             'capture, such as a recovery, refinancing or asset sales.',
+             ev=ui.usd_b(v['enterprise_value']), nd=ui.usd_b(nd))
+
+
 def _not_valued_reason(res):
+    if res.get('nonpositive_equity'):
+        return _nonpositive_text(res, short=True)
     err = str(res.get('valuation_error', ''))
     if 'Terminal NOPAT is not positive' in err or not err:
         if 'profit_years' in res['assumptions']['drivers']:
@@ -707,7 +721,8 @@ def _risk_return(ticker, scen, data, g, overrides, market_price, capm):
 
     def value_at(w):
         out = dm.run(data['history'], wacc=w, terminal_growth=g, net_debt=br['net_debt'], shares=br['shares'],
-                     scenario=scen, overrides=overrides or None, rd_life=data['rd_life'], rd_life_note=data['rd_note'], industry_margin=data.get('industry_margin'))
+                     scenario=scen, overrides=overrides or None, rd_life=data['rd_life'], rd_life_note=data['rd_note'], industry_margin=data.get('industry_margin'),
+                     allow_negative=True)
         return _price(out)
 
     implied_w = _implied_wacc(ticker, data, scen, g, overrides, market_price, value_at)
@@ -801,7 +816,8 @@ def _final_verdict(ticker, results, data, market_price, g, overrides, ctx):
         def value_at(w):
             out = dm.run(data['history'], wacc=w, terminal_growth=g, net_debt=br['net_debt'], shares=br['shares'],
                          scenario='base', overrides=overrides or None, rd_life=data['rd_life'],
-                         rd_life_note=data['rd_note'], industry_margin=data.get('industry_margin'))
+                         rd_life_note=data['rd_note'], industry_margin=data.get('industry_margin'),
+                         allow_negative=True)
             return _price(out)
         iw = _implied_wacc(ticker, data, 'base', g, overrides, market_price, value_at)
         if iw is not None:
@@ -1173,7 +1189,9 @@ def render_model_27(ticker, wacc, terminal_growth, market_price=None, market_sha
         _company_strip(ctx['slot'], ctx, data, market_price, market_shares, results[scen]['status'])
     if 'valuation' not in results[scen]:
         err = str(results[scen].get('valuation_error', 'Valuation not available for this scenario.'))
-        if 'Terminal NOPAT is not positive' in err:
+        if results[scen].get('nonpositive_equity'):
+            err = _nonpositive_text(results[scen])
+        elif 'Terminal NOPAT is not positive' in err:
             err = t('In this scenario the forecast never reaches a positive operating profit, so there is no going-concern terminal '
                     'value to discount: the company would be worth only its net cash. Try another scenario, or adjust the '
                     'long-run margin or the years to reach it under Forecast assumptions.')

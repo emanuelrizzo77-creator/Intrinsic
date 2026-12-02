@@ -703,8 +703,11 @@ def consistency_checks(projection, assumptions, valuation=None):
 
 def run(history, *, wacc, terminal_growth, net_debt, shares, scenario='base',
         horizon=10, overrides=None, calibration='auto', mid_year=False, rd_life=None, rd_life_note='',
-        industry_margin=None):
-    """Full pipeline. Returns a dict even when BLOCKED (then without valuation)."""
+        industry_margin=None, allow_negative=False):
+    """Full pipeline. Returns a dict even when BLOCKED (then without valuation).
+
+    Equity value at or below zero is BLOCKED (shareholders cannot lose more than their shares, so a negative price
+    means the model cannot value them), unless `allow_negative` (root finders that need a continuous function)."""
     cal = load_calibration() if calibration == 'auto' else calibration
     a = derive_assumptions(history, wacc=wacc, terminal_growth=terminal_growth,
                            scenario=scenario, calibration=cal, overrides=overrides,
@@ -719,5 +722,17 @@ def run(history, *, wacc, terminal_growth, net_debt, shares, scenario='base',
     except ValueError as exc:
         out.update(status='BLOCKED', valuation_error=str(exc), checks=consistency_checks(p, a))
         return out
+    if val['equity_value'] <= 0 and not allow_negative:
+        out.update(status='BLOCKED', valuation_error=nonpositive_equity_message(val, net_debt),
+                   nonpositive_equity=val, checks=consistency_checks(p, a, val))
+        return out
     out.update(valuation=val, checks=consistency_checks(p, a, val))
     return out
+
+
+def nonpositive_equity_message(val, net_debt):
+    ev = val.get('going_concern_equity', val['equity_value']) + net_debt
+    return (f"Equity value is not positive: the operating business is worth ${ev / 1e9:,.2f} B on these forecasts, "
+            f"which does not cover net debt of ${net_debt / 1e9:,.2f} B. Shareholders cannot lose more than their "
+            "shares, so a negative price has no meaning: the model cannot value this company. Its market price "
+            "reflects options this forecast does not capture (recovery, refinancing, asset sales).")

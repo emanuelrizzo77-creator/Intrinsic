@@ -46,6 +46,21 @@ class DriverModel27(unittest.TestCase):
             self.assertAlmostEqual(r['fcff'], r['nopat'] + r['da'] - r['capex'] - r['delta_nwc'], places=6)
             prev = r['net_ppe']
 
+    def test_equity_at_or_below_zero_is_blocked_with_a_reason(self):
+        ev = self.run_model()['valuation']['enterprise_value']
+        out = self.run_model(net_debt=ev * 1.5)
+        self.assertEqual(out['status'], 'BLOCKED')
+        self.assertNotIn('valuation', out)
+        self.assertLess(out['nonpositive_equity']['equity_value'], 0)
+        self.assertIn('Equity value is not positive', out['valuation_error'])
+        self.assertIn('projection', out)
+
+    def test_allow_negative_keeps_the_raw_value_for_root_finders(self):
+        ev = self.run_model()['valuation']['enterprise_value']
+        out = self.run_model(net_debt=ev * 1.5, allow_negative=True)
+        self.assertAlmostEqual(out['valuation']['equity_value'], -0.5 * ev, places=4)
+        self.assertLess(out['valuation']['intrinsic_price'], 0)
+
     def test_growth_converges_to_terminal(self):
         out = self.run_model(history(g=0.30))
         rows = out['projection']['rows']
