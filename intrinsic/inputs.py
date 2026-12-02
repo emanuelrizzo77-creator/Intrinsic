@@ -18,7 +18,7 @@ from intrinsic.operating_capital import build_capital_history, rd_life_for_sic
 from intrinsic.sec_data import annual_points, companyfacts_cached, is_number, submissions_cached
 from intrinsic.balance_sheet import normalize_balance_23b
 from intrinsic.sec_history import analyze_historical_23c
-from intrinsic.sector_routing import classify_sic
+from intrinsic.sector_routing import classify_sic, route
 
 from intrinsic.paths import ROOT
 
@@ -47,7 +47,7 @@ class DataUnavailable(ValueError):
 def load_inputs(ticker, last_n=10):
     cik, name = lookup_cik(ticker)
     sic = submissions_cached(cik).get('sic')
-    decision = classify_sic(sic)
+    decision = route(cik, sic)
     if decision.model != 'fcff':          # routed away before any financial-statement work
         return {'cik': cik, 'name': name, 'sic': sic, 'decision': decision, 'history': [], 'bridge': {},
                 'rd_life': None, 'rd_note': '', 'capital_flags': []}

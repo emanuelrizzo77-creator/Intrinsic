@@ -365,7 +365,7 @@ What it changes: values now sit around the price instead of at 2.8× it, and the
 Two cautions. At 1 year the old app ranked better (+0.44 against +0.32), which the design treated as secondary.
 Insurers alone (32 companies) are inconclusive. For the largest banks, which already used the higher money-center
 beta (0.76), values fall: at today's inputs JPMorgan goes from 1.00× to 0.69× its price, Bank of America from 1.03×
-to 0.84×, Berkshire Hathaway from 1.44× to 0.94×.
+to 0.84×, Berkshire Hathaway from 0.96× to 0.63× (all share classes; an earlier draft counted class B only and showed 1.44× to 0.94×).
 
 
 ## 8. Case study: Microsoft

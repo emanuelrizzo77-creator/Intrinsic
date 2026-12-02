@@ -131,7 +131,8 @@ def survey_one(ticker, rf, erp):
     res = row['result']
     model = row.get('sector_model')
     if res == 'NOT_FCFF' and model in ('bank_equity', 'insurance_equity'):
-        row['engine'] = 'insurer' if model == 'insurance_equity' else 'bank'
+        row['engine'] = ('insurer' if model == 'insurance_equity' else
+                         'broker' if str(row.get('sic')) == '6211' else 'bank')
         try:
             v = equity_value(ticker, row, model, rf, erp)
             row['bucket'] = 'VALUED' if v is not None else 'BLOCKED'
@@ -179,7 +180,7 @@ def median(xs):
 
 def summarise(rows):
     out = {'drawn': len(rows), 'buckets': dict(Counter(r['bucket'] for r in rows))}
-    for eng in ('fcff', 'bank', 'insurer'):
+    for eng in ('fcff', 'bank', 'broker', 'insurer'):
         rs = [r for r in rows if r.get('engine') == eng]
         vp = [r['value_to_price'] for r in rs if r.get('value_to_price') is not None]
         neg = [v for v in vp if v <= 0]

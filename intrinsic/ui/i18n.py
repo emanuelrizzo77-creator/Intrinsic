@@ -636,6 +636,24 @@ ES = {
     'longer describe the company today, so it is not valued.':
         'El último informe anual en la SEC corresponde al año fiscal que termina el {end}, hace {years:.1f} años: '
         'esos informes ya no describen la empresa actual, así que no se valora.',
+    'Broker-dealer: the bank and insurer engine was tested on 142 listed banks and insurers, not on '
+    'brokers or investment banks, whose earnings depend more on trading and fees. Treat these '
+    'values as experimental.':
+        'Corredora de valores: el motor de bancos y aseguradoras se probó con 142 bancos y aseguradoras cotizados, no '
+        'con corredoras ni bancos de inversión, cuyas ganancias dependen más del trading y las comisiones. Toma estos '
+        'valores como experimentales.',
+    'Regulated utilities earn an allowed return on the assets regulators let them charge '
+    'for (the rate base). Their heavy, debt-funded investment makes free cash flow negative '
+    'for years, so a 10-year cash-flow forecast misses most of their value. They need a '
+    'rate-base or dividend model.':
+        'Las empresas de servicios públicos reguladas obtienen un retorno autorizado sobre los activos que el '
+        'regulador les permite cobrar (la base tarifaria). Su inversión, grande y financiada con deuda, hace que el '
+        'flujo de caja libre sea negativo durante años, así que una proyección de flujos a 10 años pierde la mayor '
+        'parte de su valor. Necesitan un modelo de base tarifaria o de dividendos.',
+    'Commodity trusts hold gold, oil or futures contracts. They are worth the market value '
+    'of what they hold (net asset value), not a stream of business cash flows.':
+        'Los fideicomisos de materias primas tienen oro, petróleo o contratos de futuros. Valen el valor de mercado '
+        'de lo que poseen (valor neto de los activos), no un flujo de caja de un negocio.',
     'Probability of failure': 'Probabilidad de quiebra',
     'Probability of failure (%)': 'Probabilidad de quiebra (%)',
     'Probability-weighted equity value': 'Valor del patrimonio ponderado por probabilidad',

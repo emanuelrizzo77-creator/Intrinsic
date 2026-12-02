@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from intrinsic.inputs import DataUnavailable, lookup_cik
 from intrinsic.sec_data import annual_flows, annual_points, companyfacts_cached, is_number, submissions_cached
-from intrinsic.sector_routing import classify_sic
+from intrinsic.sector_routing import classify_sic, route
 
 FLOWS = {
     'Net income': ('NetIncomeLoss', 'ProfitLoss'),
@@ -130,7 +130,7 @@ def load_bank_inputs(ticker, last_n=10):
     """Audited bank history for `ticker`. Raises DataUnavailable when required inputs are missing."""
     cik, name = lookup_cik(ticker)
     profile = submissions_cached(cik)
-    decision = classify_sic(profile.get('sic'))
+    decision = route(cik, profile.get('sic'))
     if decision.model != 'bank_equity':
         raise DataUnavailable(f'{ticker} is not classified as a bank (SIC {profile.get("sic")}).')
     payload = companyfacts_cached(cik)
@@ -151,6 +151,15 @@ def load_bank_inputs(ticker, last_n=10):
         raise DataUnavailable(' '.join(blockers))
     shares, shares_date, shares_source = latest_shares(payload)
     warnings = []
+    if shares_date and int(str(shares_date)[:4]) < int(latest['Fiscal year end'][:4]):
+        # The ungrouped cover-page count stops when a filer starts tagging it by share class (Interactive Brokers:
+        # last one in 2011, 42 M vs 453 M today): fall back to the latest diluted average, else the market count.
+        warnings.append(f'Latest ungrouped SEC cover-page share count is from {shares_date} '
+                        f'({shares / 1e6:,.1f} M): not used.')
+        dil = latest.get('Diluted shares')
+        shares, shares_date, shares_source = ((dil, latest['Fiscal year end'],
+                                               f"diluted weighted average, FY {latest['Fiscal year end']}")
+                                              if is_number(dil) and dil > 0 else (None, None, None))
     if not any(is_number(r.get('Preferred equity')) for r in rows[-1:]):
         warnings.append('No preferred stock tag found for the latest year: common equity = total equity.')
     if latest.get('Total payout') is None:

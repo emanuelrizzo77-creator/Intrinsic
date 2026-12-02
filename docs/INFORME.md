@@ -390,7 +390,7 @@ Qué cambia: los valores quedan alrededor del precio en vez de 2,8 veces, y orde
 Dos advertencias. A 1 año la app anterior ordenaba mejor (+0,44 frente a +0,32), algo que el diseño trató como
 secundario. Las aseguradoras solas (32 empresas) no son concluyentes. En los bancos más grandes, que ya usaban la
 beta más alta de centro monetario (0,76), los valores bajan: con los datos de hoy JPMorgan pasa de 1,00 a 0,69 veces
-su precio, Bank of America de 1,03 a 0,84 y Berkshire Hathaway de 1,44 a 0,94.
+su precio, Bank of America de 1,03 a 0,84 y Berkshire Hathaway de 0,96 a 0,63 (todas las clases de acciones; un borrador anterior contaba solo la clase B y mostraba 1,44 a 0,94).
 
 
 ## 8. Caso de estudio: Microsoft

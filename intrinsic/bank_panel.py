@@ -21,6 +21,7 @@ from intrinsic.dashboard_panel import _chart, _glossary, _help, _waterfall
 from intrinsic.industry_beta import industry_for_sic, load_industry_betas
 from intrinsic.inputs import DataUnavailable
 from intrinsic.insurance_inputs import load_insurance_inputs
+from intrinsic.sector_routing import BROKER_SIC
 from intrinsic.sec_data import is_number
 from intrinsic.ui import components as ui
 from intrinsic.ui.i18n import lang, scenario, t
@@ -552,6 +553,10 @@ def render_bank(ticker, header_slot, rf_loader, erp_default, terminal_default, k
     except Exception as exc:
         st.error(t('SEC financial data unavailable for {ticker}: {err}', ticker=ticker, err=exc))
         return
+    if str(data.get('sic')) == str(BROKER_SIC):
+        st.warning(t('Broker-dealer: the bank and insurer engine was tested on 142 listed banks and insurers, not on '
+                     'brokers or investment banks, whose earnings depend more on trading and fees. Treat these '
+                     'values as experimental.'))
     ke, g, price, shares, price_manual, overrides, capm = _sidebar(ticker, data, market, rf_loader, erp_default,
                                                                     terminal_default)
     res = bm.run_all(data['history'], ke, g, shares, overrides, data.get('portfolio') or 0.0)

@@ -22,7 +22,7 @@ from intrinsic.inputs import DataUnavailable
 from intrinsic.industry_beta import bottom_up_beta, load_industry_betas
 from intrinsic.wacc_inputs import (risk_free_rate as _live_risk_free_rate, equity_risk_premium as equity_risk_premium_default,
                               marginal_tax_rate, cost_of_debt as synthetic_cost_of_debt)
-from intrinsic.sector_routing import classify_sic
+from intrinsic.sector_routing import classify_sic, route
 from intrinsic.market_reference import obtener_referencia_mercado
 from intrinsic.wacc_calculator import calculate_wacc
 from intrinsic.wacc_data import obtener_datos_wacc
@@ -179,7 +179,7 @@ def cargar_clasificacion(ticker, cik=None):
         except LookupError:
             return None
     profile = submissions_cached(int(cik))
-    decision = classify_sic(profile.get("sic"))
+    decision = route(int(cik), profile.get("sic"))
     return {"model": decision.model, "category": decision.category, "reason": decision.reason,
             "sic": profile.get("sic"), "sic_description": profile.get("sicDescription")}
 
@@ -218,6 +218,12 @@ if _route and _route["model"] != "fcff":
                             "regulatory capital, which an FCFF model does not capture.",
         "reit_affo": "REITs are valued on funds from operations (FFO/AFFO) or net asset value.",
         "holding_sotp": "Holding and investment companies are valued as the sum of their parts.",
+        "utility_regulated": "Regulated utilities earn an allowed return on the assets regulators let them charge "
+                             "for (the rate base). Their heavy, debt-funded investment makes free cash flow negative "
+                             "for years, so a 10-year cash-flow forecast misses most of their value. They need a "
+                             "rate-base or dividend model.",
+        "commodity_trust": "Commodity trusts hold gold, oil or futures contracts. They are worth the market value "
+                           "of what they hold (net asset value), not a stream of business cash flows.",
     }.get(_route["model"], _route["reason"]))
     ui.state_card(
         t("Outside the scope of this model"),
