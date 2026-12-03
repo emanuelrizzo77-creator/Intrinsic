@@ -97,6 +97,15 @@ def inputs_from_payload(payload, *, cik, name, sic, decision=None, last_n=10):
     int_inc = annual_flows(payload, ('InvestmentIncomeInterest', 'InvestmentIncomeInterestAndDividend'))
     # Many filers report only NET interest (income positive): EBIT = pretax income - net interest income.
     int_net = annual_flows(payload, ('InterestIncomeExpenseNonoperatingNet', 'InterestIncomeExpenseNet'))
+    ends = [r['Fiscal year end'] for r in hist['rows']]
+    rd_life, rd_note = rd_life_for_sic(sic)
+    capital = build_capital_history(payload, ends, rd_life=rd_life)
+    bal = normalize_balance_23b(payload, ends[-1:])[-1]
+    cap = capital[-1]
+    total_debt, debt_source = bal.get('Total debt'), 'SEC 23B'
+    debt_flags = []
+    if total_debt is None:
+        total_debt, debt_source, debt_flags = _debt_from_components(payload, ends[-1])
     for r in hist['rows']:
         r['EBIT source'] = 'OperatingIncomeLoss' if is_number(r.get('EBIT')) else None
         end = r['Fiscal year end']
@@ -108,16 +117,17 @@ def inputs_from_payload(payload, *, cik, name, sic, decision=None, last_n=10):
             r['EBIT source'] = 'derived'
             if is_number(r.get('Revenue')) and r['Revenue'] > 0:
                 r['EBIT margin'] = r['EBIT'] / r['Revenue']
-    ends = [r['Fiscal year end'] for r in hist['rows']]
-    rd_life, rd_note = rd_life_for_sic(sic)
-    capital = build_capital_history(payload, ends, rd_life=rd_life)
+    # Debt-free companies that report no interest expense at all (advisory firms such as PJT Partners): pretax
+    # income less any interest income is operating income.
+    debt_free = is_number(total_debt) and total_debt == 0 and not int_exp and not int_net
+    for r in hist['rows']:
+        end = r['Fiscal year end']
+        if not is_number(r.get('EBIT')) and debt_free and end in pretax:
+            r['EBIT'] = pretax[end]['value'] - int_inc.get(end, {}).get('value', 0.0)
+            r['EBIT source'] = 'derived'
+            if is_number(r.get('Revenue')) and r['Revenue'] > 0:
+                r['EBIT margin'] = r['EBIT'] / r['Revenue']
     history = dm.merge_history(hist['rows'], capital)
-    bal = normalize_balance_23b(payload, ends[-1:])[-1]
-    cap = capital[-1]
-    total_debt, debt_source = bal.get('Total debt'), 'SEC 23B'
-    debt_flags = []
-    if total_debt is None:
-        total_debt, debt_source, debt_flags = _debt_from_components(payload, ends[-1])
     fll = cap.get('Finance lease liabilities')
     debt_tag = str((bal.get('tags') or {}).get('Total debt', ''))
     if is_number(total_debt) and is_number(fll) and fll > 0 and 'CapitalLease' not in debt_tag:

@@ -196,10 +196,39 @@ def _depreciation_series(h):
     return deps, amorts, methods
 
 
+def _dep_rates(h, deps):
+    rates = []
+    for i in range(1, len(h)):
+        p, c = h[i - 1], h[i]
+        ppe0 = p.get('Net PP&E')
+        if consecutive(p['Fiscal year end'], c['Fiscal year end']) and is_number(ppe0) and ppe0 > 0 \
+                and is_number(deps[i]):
+            rates.append(deps[i] / ppe0)
+    return rates
+
+
+def _ppe_depreciation_fallback(h, deps, amorts, methods):
+    """Total D&A that is larger than the PP&E it depreciates (median rate >= 100%) also amortises software or
+    intangibles the AmortizationOfIntangibleAssets tag does not cover (RELX, Deluxe, Ambarella). When the filer
+    also tags PP&E depreciation on its own, that tag drives the PP&E roll-forward instead; the other
+    amortisation stays inside the operating margin as a recurring cost (spending on those assets assumed equal
+    to their amortisation)."""
+    delta = _med(_dep_rates(h, deps))
+    if delta is None or 0 < delta < 1:
+        return deps, amorts, methods
+    alt = [r.get('Depreciation') if is_number(r.get('Depreciation')) and r['Depreciation'] > 0 else None for r in h]
+    alt_delta = _med(_dep_rates(h, alt))
+    if alt_delta is None or not 0 < alt_delta < 1:
+        return deps, amorts, methods
+    alt_amorts = [r.get('Amortization') if is_number(r.get('Amortization')) else 0.0 for r in h]
+    return alt, alt_amorts, {f'PP&E depreciation tag (total D&A was {delta:.0%} of prior Net PP&E: it also '
+                             'amortises software or other intangibles, kept in the operating margin)'}
+
+
 def historical_diagnostics(history):
     """Ratios and reconciliation checks that inform (not dictate) assumptions."""
     h = sorted(history, key=lambda r: r['Fiscal year end'])
-    deps, amorts, methods = _depreciation_series(h)
+    deps, amorts, methods = _ppe_depreciation_fallback(h, *_depreciation_series(h))
     dep_rates, capex_recon, roic, leakage = [], [], [], []
     for i in range(1, len(h)):
         p, c = h[i - 1], h[i]

@@ -55,6 +55,15 @@ def audit_companyfacts(payload, last_n=5):
                 old = slot.get(label)
                 if old is None or (candidates.index(tag), -int(filed.replace('-',''))) < (old['priority'], -int(old['filed'].replace('-',''))):
                     slot[label] = {'value':value, 'tag':tag, 'filed':filed, 'priority':candidates.index(tag)}
+    # Revenue tagged only by segment or product (dimensioned facts are absent from CompanyFacts; Asure Software
+    # 2024-): total revenue = gross profit + cost of revenue, both tagged without dimension for the same year.
+    gp = {e: v for e, _, v in sorted(_annual_observations(facts.get('GrossProfit', {})), key=lambda o: o[1])}
+    for tag in ('CostOfRevenue', 'CostOfGoodsAndServicesSold'):
+        cost = {e: v for e, _, v in sorted(_annual_observations(facts.get(tag, {})), key=lambda o: o[1])}   # latest filing wins
+        for end, slot in rows.items():
+            if 'Revenue' not in slot and end in gp and end in cost and gp[end] + cost[end] > 0:
+                slot['Revenue'] = {'value': gp[end] + cost[end], 'tag': f'derived: GrossProfit + {tag}',
+                                   'filed': '', 'priority': 99}
     output = []
     for end in sorted(rows)[-last_n:]:
         values = rows[end]
