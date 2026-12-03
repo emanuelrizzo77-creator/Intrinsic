@@ -154,8 +154,9 @@ def inputs_from_payload(payload, *, cik, name, sic, decision=None, last_n=10):
         bridge['shares_source'] = f'diluted weighted average, FY {ends[-1]}'
     else:
         bridge['shares_source'] = 'BASIC cover-page snapshot (no diluted count for latest FY)'
-    from intrinsic.share_count import update_bridge
+    from intrinsic.share_count import minority_info, update_bridge
     update_bridge(bridge, payload)
+    bridge['minority'] = minority_info(payload, ends)     # applied with the market count (share_count.apply_market)
     from intrinsic.industry_margin import industry_margin_for_sic
     return {'cik': cik, 'name': name, 'sic': sic, 'decision': decision, 'history': history,
             'rd_life': rd_life, 'rd_note': rd_note, 'industry_margin': industry_margin_for_sic(sic),

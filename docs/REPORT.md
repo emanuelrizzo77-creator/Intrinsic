@@ -82,6 +82,9 @@ the filing is derived from pretax income and interest and flagged as *derived*.
 
 **Equity bridge.** Net debt = debt (including finance leases) − cash − short-term investments − non-operating
 investments, all at the same balance-sheet date. Shares are the diluted weighted average for the latest year.
+Outside partners' stakes (noncontrolling interests) are removed: when they take a measurable share f of
+consolidated profit (median of the last 3 years), they own f of the value and the share count is divided by
+1 − f (the usual treatment of Up-C partnership units); otherwise their book value is deducted with net debt.
 
 **Sector routing.** The SIC code decides whether FCFF applies. REITs and holding companies are routed to an
 "outside the scope of this model" page *before* any market data is loaded, with an explanation of why a different

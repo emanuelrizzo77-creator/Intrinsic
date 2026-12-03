@@ -64,6 +64,48 @@ class ApplyMarket(unittest.TestCase):
         self.assertEqual(sc.apply_market(bridge(None), 5e6, foreign=False)['shares'], 5e6)
 
 
+def flows(tag_vals, balance=None):
+    us = {tag: {'units': {'USD': [{'start': f'{y}-01-01', 'end': f'{y}-12-31', 'val': v, 'form': '10-K',
+                                   'filed': f'{y + 1}-02-20', 'fy': y, 'fp': 'FY'} for y, v in vals.items()]}}
+          for tag, vals in tag_vals.items()}
+    if balance is not None:
+        us['MinorityInterest'] = {'units': {'USD': [{'end': '2025-12-31', 'val': balance, 'form': '10-K',
+                                                     'filed': '2026-02-20', 'fy': 2025, 'fp': 'FY'}]}}
+    return {'facts': {'us-gaap': us}}
+
+
+ENDS = ['2023-12-31', '2024-12-31', '2025-12-31']
+
+
+class Minority(unittest.TestCase):
+    def test_up_c_partners_profit_share_grosses_up_the_share_count(self):
+        """PJT Partners: outside partners take ~44% of consolidated profit."""
+        p = flows({'NetIncomeLossAttributableToNoncontrollingInterest': {2023: 64, 2024: 104, 2025: 130},
+                   'ProfitLoss': {2023: 146, 2024: 238, 2025: 310}}, balance=700.0)
+        m = sc.minority_info(p, ENDS)
+        self.assertAlmostEqual(m['share'], 104 / 238)
+        b = sc.apply_minority({**bridge(40e6), 'net_debt': 0.0, 'minority': m})
+        self.assertAlmostEqual(b['shares'], 40e6 / (1 - 104 / 238))
+        self.assertEqual(b['net_debt'], 0.0)                 # never counted twice
+        self.assertIn('noncontrolling', b['shares_source'])
+        self.assertAlmostEqual(sc.apply_minority(b)['shares'], 40e6 / (1 - 104 / 238))    # applied once
+
+    def test_unmeasurable_profit_share_deducts_book_value(self):
+        p = flows({'NetIncomeLossAttributableToNoncontrollingInterest': {2025: 5},
+                   'ProfitLoss': {2025: -50}}, balance=2e9)
+        b = sc.apply_minority({**bridge(), 'net_debt': 1e9, 'minority': sc.minority_info(p, ENDS)})
+        self.assertEqual(b['net_debt'], 3e9)
+        self.assertEqual(b['shares'], 60e6)
+
+    def test_no_minority_interest_changes_nothing(self):
+        b = sc.apply_minority({**bridge(), 'net_debt': 1e9, 'minority': sc.minority_info({'facts': {}}, ENDS)})
+        self.assertEqual((b['shares'], b['net_debt']), (60e6, 1e9))
+
+    def test_apply_market_applies_it(self):
+        m = {'share': 0.5, 'years': 3, 'book': None}
+        self.assertEqual(sc.apply_market({**bridge(10e6), 'net_debt': 0.0, 'minority': m}, None, False)['shares'], 20e6)
+
+
 class Stale(unittest.TestCase):
     def test_old_filings_are_refused(self):
         self.assertIn('2016-06-30', sc.stale_blocker('2016-06-30', today=date(2026, 12, 2)))

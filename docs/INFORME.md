@@ -84,6 +84,10 @@ intereses, y se marca como *derivada*.
 **Puente al patrimonio.** Deuda neta = deuda (incluidos arrendamientos financieros) − caja − inversiones de corto
 plazo − inversiones no operativas, todo a la misma fecha de balance. Las acciones son el promedio ponderado
 diluido del último año.
+Se descuenta la participación de socios externos (participaciones no controladoras): cuando reciben una parte
+medible f de la utilidad consolidada (mediana de los últimos 3 años), les corresponde f del valor y el número de
+acciones se divide por 1 − f (el tratamiento habitual de las unidades de una estructura Up-C); si no, su valor en
+libros se resta junto con la deuda neta.
 
 **Clasificación por sector.** El código SIC decide si aplica el FCFF. Los REIT y las sociedades de cartera se
 envían a una página de "fuera del alcance de este modelo" *antes* de cargar datos de mercado, con una explicación de

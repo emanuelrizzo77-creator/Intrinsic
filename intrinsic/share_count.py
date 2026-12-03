@@ -77,6 +77,64 @@ def apply_market(bridge, market_shares, foreign):
     if not bridge.get('shares') and market_shares:
         bridge['shares'] = float(market_shares)
         bridge['shares_source'] = 'market data (SEC reports shares by class only) — verify share class'
+    return apply_minority(bridge)
+
+
+MINORITY_YEARS = 3          # median of the latest fiscal years' share of profit
+MINORITY_CAP = 0.9
+
+
+def minority_info(payload, ends):
+    """Outside partners' claim on the consolidated business, from SEC facts (point-in-time safe).
+
+    share: median over the latest MINORITY_YEARS fiscal years with positive consolidated profit of
+           NetIncomeLossAttributableToNoncontrollingInterest / ProfitLoss (needs at least 2 such years).
+    book:  latest balance-sheet MinorityInterest (fallback when the profit share cannot be measured)."""
+    from intrinsic.sec_data import annual_flows, annual_points
+    nci = annual_flows(payload, ('NetIncomeLossAttributableToNoncontrollingInterest',))
+    total = annual_flows(payload, ('ProfitLoss',))
+    parent = annual_flows(payload, ('NetIncomeLoss',))
+    shares = []
+    for e in sorted(ends)[-MINORITY_YEARS:]:
+        if e not in nci:
+            continue
+        n = nci[e]['value']
+        t = total[e]['value'] if e in total else (parent[e]['value'] + n if e in parent else None)
+        if t and t > 0:
+            shares.append(min(max(n / t, 0.0), MINORITY_CAP))
+    book = annual_points(payload, ('MinorityInterest',))
+    last_book = book[max(book)]['value'] if book else None
+    out = {'book': last_book if _num(last_book) else None, 'years': len(shares)}
+    if len(shares) >= 2:
+        shares.sort()
+        mid = len(shares) // 2
+        out['share'] = shares[mid] if len(shares) % 2 else (shares[mid - 1] + shares[mid]) / 2
+    return out
+
+
+def apply_minority(bridge):
+    """Leave only the parent's shareholders' part of the consolidated value. Mutates `bridge` (once).
+
+    The FCFF engine values the whole consolidated business, part of which belongs to outside partners
+    (noncontrolling interests: Up-C partnership units such as PJT Partners', or minority stakes in subsidiaries).
+    With a measured profit share f, the partners own f of the value: value per share = equity x (1 - f) / shares,
+    applied as shares / (1 - f), the usual Up-C convention of counting partners' units as shares. Otherwise the
+    book value of the noncontrolling interest is deducted with net debt."""
+    m = bridge.get('minority')
+    if not m or m.get('applied'):
+        return bridge
+    m['applied'] = True
+    f = m.get('share')
+    if f is not None and f > 0 and _num(bridge.get('shares')):
+        bridge['shares_parent'] = bridge['shares']
+        bridge['shares'] = bridge['shares'] / (1 - f)
+        bridge['shares_source'] = (bridge.get('shares_source') or '') + (
+            f'; grossed up for noncontrolling interests: outside partners take {f:.1%} of consolidated profit '
+            f'(median of {m["years"]} years), so they own that share of the value')
+    elif f is None and m.get('book') and isinstance(bridge.get('net_debt'), (int, float)):
+        bridge['net_debt'] += m['book']
+        bridge['debt_source'] = (bridge.get('debt_source') or '') + (
+            f'; + noncontrolling interests at book value {m["book"] / 1e9:,.2f}B (profit share not measurable)')
     return bridge
 
 
